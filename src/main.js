@@ -119,6 +119,57 @@ $('#loadProjectBtn').onclick=()=>{$('#modal').classList.remove('open');$('#loadI
 $('#loadInput').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.format!=='ravion-scene'||!Array.isArray(data.objects))throw new Error('Not a Ravion project file');if(data.renderSettings)Object.assign(renderSettings,data.renderSettings);if(data.cameraState){camera.position.fromArray(data.cameraState.position||[7,6,9]);orbit.target.fromArray(data.cameraState.target||[0,1,0]);camera.fov=Number(data.cameraState.fov)||48;camera.updateProjectionMatrix();orbit.update()}cameraViews=Array.isArray(data.cameraViews)?data.cameraViews:[];if(editMode)exitVertexEdit();objects.splice(0).forEach(o=>{const helper=rigHelpers.get(o);if(helper){scene.remove(helper);helper.dispose?.();rigHelpers.delete(o)}scene.remove(o);o.geometry.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()});for(const d of data.objects)addMesh(d.type,{name:d.name,collection:d.collection,visible:d.visible,locked:d.locked,position:d.position,rotation:d.rotation,scale:d.scale,color:d.color,roughness:d.roughness,metalness:d.metalness,emissive:d.emissive,emissiveIntensity:d.emissiveIntensity,opacity:d.opacity,textureData:d.textureData,vertices:d.vertices,indices:d.indices,uvs:d.uvs,uvSettings:d.uvSettings,rigData:d.rigData,animationData:d.animationData,quiet:true});if(!data.objects.length)select(null);applyRenderSettings();updateStatus();history=[];historyIndex=-1;recordHistory();toast('Project loaded')}catch(err){toast('Load failed: '+err.message)}e.target.value=''};
 $('#newBtn').addEventListener('contextmenu',e=>{e.preventDefault();$('#loadInput').click()});
 $('#newBtn').title='New scene (long press to load Ravion JSON)';
+
+/* RAVION Agent Tool API — explicit, schema-limited editor actions.
+   This does not contain an AI model or an OpenAI API key. */
+const ravionAgentToolSpecs=[
+{name:'get_scene_info',description:'Read the current RAVION scene objects, transforms and mesh statistics.',inputSchema:{type:'object',properties:{includeHidden:{type:'boolean',description:'Include hidden scene objects.'}},additionalProperties:false},annotations:{readOnlyHint:true}},
+{name:'create_mesh',description:'Create one supported primitive mesh in the RAVION viewport.',inputSchema:{type:'object',properties:{type:{type:'string',enum:['Box','Sphere','Cylinder','Cone','Capsule','Torus','TorusKnot','Icosahedron','Plane'],description:'Primitive geometry type.'},name:{type:'string',description:'Optional object name.'},position:{type:'array',items:{type:'number'},minItems:3,maxItems:3,description:'World position [x,y,z].'},scale:{type:'array',items:{type:'number'},minItems:3,maxItems:3,description:'Object scale [x,y,z].'},color:{type:'string',description:'Hex color such as #8c6cff.'}},required:['type'],additionalProperties:false}},
+{name:'select_object',description:'Select a scene object by its exact name.',inputSchema:{type:'object',properties:{name:{type:'string',description:'Exact object name.'}},required:['name'],additionalProperties:false}},
+{name:'transform_object',description:'Set position, Euler rotation in radians, and/or scale for an unlocked scene object.',inputSchema:{type:'object',properties:{name:{type:'string',description:'Exact object name.'},position:{type:'array',items:{type:'number'},minItems:3,maxItems:3},rotation:{type:'array',items:{type:'number'},minItems:3,maxItems:3},scale:{type:'array',items:{type:'number'},minItems:3,maxItems:3}},required:['name'],additionalProperties:false}},
+{name:'set_material',description:'Set basic PBR material properties on a scene object.',inputSchema:{type:'object',properties:{name:{type:'string',description:'Exact object name.'},color:{type:'string',description:'Hex base color.'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},opacity:{type:'number',minimum:0.05,maximum:1},emissive:{type:'string',description:'Hex emissive color.'},emissiveIntensity:{type:'number',minimum:0,maximum:5}},required:['name'],additionalProperties:false}},
+{name:'set_camera_view',description:'Set a standard viewport camera orientation.',inputSchema:{type:'object',properties:{view:{type:'string',enum:['front','back','left','right','top','bottom','perspective']}},required:['view'],additionalProperties:false}}
+];
+function ravionFindObject(name){return objects.find(o=>o.name===String(name||''))||null}
+function ravionToolResult(data){return {content:[{type:'text',text:JSON.stringify(data)}],structuredContent:data}}
+async function invokeRavionTool(name,args={}){
+ if(name==='get_scene_info'){
+  const list=objects.filter(o=>args.includeHidden||o.visible).map(o=>{const g=o.geometry,p=g?.getAttribute('position');return {name:o.name,type:o.userData.ravionType||'Mesh',visible:o.visible,locked:!!o.userData.ravionLocked,position:o.position.toArray(),rotation:[o.rotation.x,o.rotation.y,o.rotation.z],scale:o.scale.toArray(),vertices:p?.count||0,triangles:Math.floor((g?.index?.count??p?.count??0)/3),hasUV:!!g?.getAttribute('uv'),skinned:!!o.isSkinnedMesh,materialSlots:Array.isArray(o.material)?o.material.length:1}});return {objectCount:list.length,selected:selected?.name||null,objects:list};
+ }
+ if(name==='create_mesh'){
+  const type=args.type;if(!['Box','Sphere','Cylinder','Cone','Capsule','Torus','TorusKnot','Icosahedron','Plane'].includes(type))throw new Error('Unsupported primitive type');
+  const opts={name:args.name,position:args.position,scale:args.scale,color:args.color,quiet:true};
+  const mesh=addMesh(type,opts);return {created:true,name:mesh.name,type,position:mesh.position.toArray(),vertices:mesh.geometry.getAttribute('position')?.count||0,triangles:Math.floor((mesh.geometry.index?.count??mesh.geometry.getAttribute('position')?.count??0)/3)};
+ }
+ if(name==='select_object'){const obj=ravionFindObject(args.name);if(!obj)throw new Error('Object not found: '+args.name);select(obj);return {selected:obj.name}}
+ if(name==='transform_object'){
+  const obj=ravionFindObject(args.name);if(!obj)throw new Error('Object not found: '+args.name);if(obj.userData.ravionLocked)throw new Error('Object is locked');
+  for(const key of ['position','rotation','scale'])if(args[key]!==undefined){const a=args[key];if(!Array.isArray(a)||a.length!==3||!a.every(Number.isFinite))throw new Error('Invalid '+key+' vector');obj[key].fromArray(a)}
+  obj.updateMatrixWorld(true);if(selected===obj)syncProps();recordHistory();return {updated:obj.name,position:obj.position.toArray(),rotation:[obj.rotation.x,obj.rotation.y,obj.rotation.z],scale:obj.scale.toArray()}
+ }
+ if(name==='set_material'){
+  const obj=ravionFindObject(args.name);if(!obj)throw new Error('Object not found: '+args.name);const mats=Array.isArray(obj.material)?obj.material:[obj.material];
+  for(const mat of mats){if(args.color!==undefined)mat.color.set(args.color);if(args.roughness!==undefined)mat.roughness=THREE.MathUtils.clamp(Number(args.roughness),0,1);if(args.metalness!==undefined)mat.metalness=THREE.MathUtils.clamp(Number(args.metalness),0,1);if(args.opacity!==undefined){mat.opacity=THREE.MathUtils.clamp(Number(args.opacity),.05,1);mat.transparent=mat.opacity<1;mat.depthWrite=!mat.transparent}if(args.emissive!==undefined&&mat.emissive)mat.emissive.set(args.emissive);if(args.emissiveIntensity!==undefined&&mat.emissiveIntensity!==undefined)mat.emissiveIntensity=THREE.MathUtils.clamp(Number(args.emissiveIntensity),0,5);mat.needsUpdate=true}
+  if(selected===obj)syncProps();recordHistory();return {updated:obj.name,material:mats.map(x=>({color:'#'+x.color.getHexString(),roughness:x.roughness,metalness:x.metalness,opacity:x.opacity}))}
+ }
+ if(name==='set_camera_view'){
+  const view=args.view,dist=12,target=orbit.target.clone();const offsets={front:[0,0,dist],back:[0,0,-dist],left:[-dist,0,0],right:[dist,0,0],top:[0,dist,0],bottom:[0,-dist,0],perspective:[7,6,9]};if(!offsets[view])throw new Error('Unsupported camera view');camera.position.copy(target).add(new THREE.Vector3(...offsets[view]));camera.up.set(0,1,0);if(view==='top')camera.up.set(0,0,-1);if(view==='bottom')camera.up.set(0,0,1);camera.lookAt(target);orbit.update();return {view,cameraPosition:camera.position.toArray(),target:target.toArray()}
+ }
+ throw new Error('Unknown RAVION tool: '+name);
+}
+window.ravionAgent={version:'1.0.0',tools:ravionAgentToolSpecs.map(t=>({name:t.name,description:t.description,inputSchema:t.inputSchema})),invoke:invokeRavionTool,get connected(){return !!document.modelContext}};
+function setupRavionAgentBridge(){
+ const panel=$('#agentBridgePanel'),btn=$('#agentBridgeBtn'),label=$('#agentBridgeStatus');if(!panel||!btn)return;
+ btn.onclick=()=>{panel.style.display=panel.style.display==='none'?'block':'none';if(panel.style.display==='block')label.textContent='Editor API ready · '+objects.length+' scene object(s). '+(document.modelContext?.registerTool?'WebMCP detected in this browser.':'WebMCP is not available in this browser session.');};
+ $('#closeAgentBridge').onclick=()=>panel.style.display='none';
+ if(document.modelContext?.registerTool){
+  const controller=new AbortController();
+  for(const spec of ravionAgentToolSpecs){try{document.modelContext.registerTool({...spec,execute:async(args)=>{try{return ravionToolResult(await invokeRavionTool(spec.name,args||{}))}catch(error){return ravionToolResult({error:String(error?.message||error)})}},signal:controller.signal})}catch(error){console.warn('RAVION WebMCP registration failed:',spec.name,error)}}
+  window.addEventListener('pagehide',()=>controller.abort(),{once:true});
+ }
+}
+setupRavionAgentBridge();
+
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 addMesh('Box');
 function animate(now=0){requestAnimationFrame(animate);orbit.update();updateAnimationPlayback(now);rigHelpers.forEach(helper=>helper.update());renderer.render(scene,camera)}animate();
