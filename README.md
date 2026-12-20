@@ -212,3 +212,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds viewport PNG capture through the WebGL canvas. The current output is a screenshot of the realtime viewport, not a path-traced/offline render.
 - Render settings are included in Ravion JSON project data and restored when loading projects or using undo/redo.
 - Limitations: no HDRI/environment-map browser, no offline/path-tracing renderer, no multi-camera system, no light-object hierarchy/editor, and no render queue. Shadow quality and performance vary by mobile GPU; validate on target Android devices.
+
+
+### Camera Studio · view presets and saved viewpoints
+- Adds viewport-accessible Front, Back, Left, Right, Top, Bottom and Perspective camera orientations, plus Focus Selected to frame the active mesh.
+- Users can save custom camera viewpoints and restore them by selecting their saved-view number. Saved viewpoints are stored in the Ravion JSON project and included in undo/redo snapshots.
+- Current camera position, orbit target and field of view are persisted when saving/loading projects.
+- This is a single perspective camera with reusable view states, not a multi-camera rig, orthographic projection system, camera animation editor or cinematic render pipeline. Mobile viewport interaction and framing still require device testing.
