@@ -31,3 +31,7 @@ The editor reports a separate tools_registered acknowledgement after the connect
 
 ## Browser health check
 The public `/healthz` endpoint exposes only service health, editor connection state, and tool count. Browser CORS access is restricted to `RAVION_WEB_ORIGIN` (defaults to `https://ravion-studio.onrender.com`). Set that environment variable if the frontend is hosted on another origin. The editor's Agent panel checks this endpoint when opened and when Check server is pressed.
+
+
+## Finding the connector token
+In Render, open the `ravion-studio-connector` web service, choose **Environment**, and copy the value of `RAVION_CONNECTOR_TOKEN` into the Agent panel in RAVION. The value is never shown in the public health endpoint or committed to Git. The browser stores it in `sessionStorage` only after successful authentication; use **Clear saved token** to remove it from the current tab.
