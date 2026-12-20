@@ -17,7 +17,12 @@ const pairingAttempts = new Map();
 const PAIR_CODE_TTL_MS = 2 * 60 * 1000;
 const MAX_PAIR_ATTEMPTS = 12;
 const DEVICE_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const REGISTRY_URL = process.env.RAVION_REGISTRY_URL;
+const REGISTRY_API_KEY = process.env.RAVION_REGISTRY_API_KEY;
+const REGISTRY_SECRET = process.env.RAVION_REGISTRY_SECRET;
+const registryEnabled = Boolean(REGISTRY_URL && REGISTRY_API_KEY && REGISTRY_SECRET);
 let editor = null;
+let editorDeviceId = null;
 let editorReady = false;
 
 function json(res, status, data, extraHeaders = {}) {
@@ -50,39 +55,77 @@ function signDevicePayload(payload) {
   return crypto.createHmac("sha256", TOKEN).update(payload).digest("base64url");
 }
 
-function createDeviceToken() {
+function createDeviceToken(deviceId = null, nonce = crypto.randomBytes(16).toString("base64url"), expiresAt = Date.now() + DEVICE_TOKEN_TTL_MS) {
   const payload = Buffer.from(JSON.stringify({
     v: 1,
-    exp: Date.now() + DEVICE_TOKEN_TTL_MS,
-    nonce: crypto.randomBytes(16).toString("base64url")
+    exp: expiresAt,
+    nonce,
+    ...(deviceId ? { deviceId } : {})
   })).toString("base64url");
   return `rav1.${payload}.${signDevicePayload(payload)}`;
 }
 
-function validDeviceToken(value) {
-  if (typeof value !== "string" || value.length > 512) return false;
+function readDeviceToken(value) {
+  if (typeof value !== "string" || value.length > 512) return null;
   const parts = value.split(".");
-  if (parts.length !== 3 || parts[0] !== "rav1") return false;
+  if (parts.length !== 3 || parts[0] !== "rav1") return null;
   const [, payload, signature] = parts;
   const expected = Buffer.from(signDevicePayload(payload));
   const supplied = Buffer.from(signature);
-  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) return false;
+  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    return data?.v === 1 && Number.isSafeInteger(data.exp) && data.exp > Date.now() &&
-      typeof data.nonce === "string" && data.nonce.length >= 16;
+    if (data?.v !== 1 || !Number.isSafeInteger(data.exp) || data.exp <= Date.now() ||
+        typeof data.nonce !== "string" || data.nonce.length < 16) return null;
+    if (data.deviceId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(data.deviceId)) return null;
+    return data;
   } catch {
+    return null;
+  }
+}
+
+function validDeviceToken(value) {
+  return readDeviceToken(value) !== null;
+}
+
+async function registryRequest(action, payload = {}) {
+  if (!registryEnabled) throw new Error("Device registry is not configured");
+  const response = await fetch(REGISTRY_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      apikey: REGISTRY_API_KEY,
+      "x-ravion-bridge-key": REGISTRY_SECRET
+    },
+    body: JSON.stringify({ action, ...payload }),
+    signal: AbortSignal.timeout(10000)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Device registry request failed (${response.status})`);
+  return result;
+}
+
+function nonceHash(nonce) {
+  return crypto.createHash("sha256").update(nonce).digest("hex");
+}
+
+async function tokenAuthorized(value) {
+  if (safeTokenEqual(value)) return true;
+  const data = readDeviceToken(value);
+  if (!data) return false;
+  if (!registryEnabled) return !data.deviceId;
+  try {
+    const result = await registryRequest("active", { nonce_hash: nonceHash(data.nonce) });
+    return result.active === true;
+  } catch (error) {
+    console.error("Device registry authorization failed:", error?.message || error);
     return false;
   }
 }
 
-function validAccessToken(value) {
-  return safeTokenEqual(value) || validDeviceToken(value);
-}
-
-function authorized(req) {
+async function authorized(req) {
   const header = req.headers.authorization || "";
-  return header.startsWith("Bearer ") && validAccessToken(header.slice(7));
+  return header.startsWith("Bearer ") && await tokenAuthorized(header.slice(7));
 }
 
 function pairingClientKey(req) {
@@ -199,12 +242,65 @@ const server = http.createServer(async (req, res) => {
       return json(res, 401, { error: "Pairing code is invalid or expired" }, corsForOrigin(req));
     }
     pairingCodes.delete(code);
-    const deviceToken = createDeviceToken();
+    const nonce = crypto.randomBytes(16).toString("base64url");
+    const expiresAt = Date.now() + DEVICE_TOKEN_TTL_MS;
+    let deviceToken;
+    if (registryEnabled) {
+      const registered = await registryRequest("register", {
+        nonce_hash: nonceHash(nonce),
+        device_label: typeof body.device_label === "string" ? body.device_label.slice(0, 80) : "RAVION browser device",
+        expires_at: new Date(expiresAt).toISOString()
+      });
+      if (typeof registered.id !== "string") return json(res, 503, { error: "Could not register this device" }, corsForOrigin(req));
+      deviceToken = createDeviceToken(registered.id, nonce, expiresAt);
+    } else {
+      deviceToken = createDeviceToken(null, nonce, expiresAt);
+    }
     return json(res, 200, { token: deviceToken, expiresInSeconds: DEVICE_TOKEN_TTL_MS / 1000 }, corsForOrigin(req));
   }
 
+  if (url.pathname === "/devices" && (req.method === "GET" || req.method === "OPTIONS")) {
+    const origin = req.headers.origin;
+    if (origin !== WEB_ORIGIN) return json(res, 403, { error: "Origin not allowed" });
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, corsForOrigin(req));
+      return res.end();
+    }
+    const ownerHeader = req.headers.authorization || "";
+    const ownerToken = ownerHeader.startsWith("Bearer ") ? ownerHeader.slice(7) : "";
+    if (!safeTokenEqual(ownerToken)) return json(res, 401, { error: "Owner authentication required" }, corsForOrigin(req));
+    try {
+      const result = await registryRequest("list");
+      return json(res, 200, { devices: result.devices || [] }, corsForOrigin(req));
+    } catch (error) {
+      return json(res, 503, { error: "Device registry is temporarily unavailable" }, corsForOrigin(req));
+    }
+  }
+
+  if (url.pathname === "/devices/revoke" && (req.method === "POST" || req.method === "OPTIONS")) {
+    const origin = req.headers.origin;
+    if (origin !== WEB_ORIGIN) return json(res, 403, { error: "Origin not allowed" });
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, corsForOrigin(req));
+      return res.end();
+    }
+    const ownerHeader = req.headers.authorization || "";
+    const ownerToken = ownerHeader.startsWith("Bearer ") ? ownerHeader.slice(7) : "";
+    if (!safeTokenEqual(ownerToken)) return json(res, 401, { error: "Owner authentication required" }, corsForOrigin(req));
+    let body;
+    try { body = await readJsonBody(req); }
+    catch (error) { return json(res, error.status || 400, { error: error.message }, corsForOrigin(req)); }
+    try {
+      const result = await registryRequest("revoke", { id: body.id });
+      if (result.revoked && editorDeviceId === body.id && editor) editor.close(4003, "Device access revoked");
+      return json(res, 200, { revoked: result.revoked === true }, corsForOrigin(req));
+    } catch (error) {
+      return json(res, 503, { error: "Device registry is temporarily unavailable" }, corsForOrigin(req));
+    }
+  }
+
   if (url.pathname === "/status" && req.method === "GET") {
-    if (!authorized(req)) return json(res, 401, { error: "Unauthorized" });
+    if (!await authorized(req)) return json(res, 401, { error: "Unauthorized" });
     return json(res, 200, {
       ok: true,
       editorConnected: editorReady,
@@ -213,7 +309,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname !== "/mcp") return json(res, 404, { error: "Not found" });
-  if (!authorized(req)) return json(res, 401, { error: "Unauthorized" });
+  if (!await authorized(req)) return json(res, 401, { error: "Unauthorized" });
 
   // This stateless endpoint uses JSON responses to Streamable HTTP POST requests.
   // It does not open server-initiated event streams or maintain MCP sessions.
@@ -357,11 +453,13 @@ wss.on("connection", ws => {
     try { msg = JSON.parse(raw.toString()); } catch { return; }
 
     if (!authenticated) {
-      if (msg.type !== "auth" || !validAccessToken(msg.token)) {
+      if (msg.type !== "auth" || !(await tokenAuthorized(msg.token))) {
         ws.close(1008, "Unauthorized");
         return;
       }
       authenticated = true;
+      const tokenData = readDeviceToken(msg.token);
+      editorDeviceId = tokenData?.deviceId || null;
       if (editor && editor !== ws) editor.close(4001, "Replaced by new editor session");
       editor = ws;
       editorReady = true;
@@ -410,6 +508,7 @@ wss.on("connection", ws => {
     clearInterval(heartbeat);
     if (editor === ws) {
       editor = null;
+      editorDeviceId = null;
       editorReady = false;
       for (const [callId] of pending) settlePending(callId, toolFailure("The paired RAVION editor disconnected."));
     }
