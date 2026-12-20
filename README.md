@@ -137,3 +137,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Refinement is local to triangles whose world-space centroid is inside the brush radius and whose longest edge exceeds the selected radius multiplier. Each pass is capped at 300 triangle splits; a stroke is capped at 2,500 splits and the mesh at 50,000 triangles for mobile safety. Refinement checks are spaced by brush movement to limit repeated work.
 - The whole sculpt stroke remains a single Undo/Redo step. Disable Auto Detail for existing manual sculpt behavior.
 - This is experimental adaptive triangle splitting, not Blender-equivalent Dynamic Topology or a full remesher. It uses centroid tests, does not collapse overly small edges, and rebuilds position-only non-indexed geometry. UVs, colors, material groups, skin weights, and custom normals are not preserved. Performance and visual quality still require real-device testing.
+
+
+### Experimental voxel surface rebuild
+- Sculpt mode includes **Voxel Surface** with a resolution control (12–48 cells across the longest local bounding-box axis). The tool samples triangle surfaces into a bounded voxel grid and emits exposed voxel faces, replacing the selected mesh with a block-style surface approximation.
+- It rejects oversized grids, more than 50,000 occupied cells, and output above 100,000 triangles. The operation is one Undo/Redo step and the rebuilt position geometry can be saved to a Ravion project or exported as GLB.
+- This is a surface-shell voxel approximation, not a watertight solid voxel remesher or marching-cubes implementation. It does not fill enclosed volume, guarantee manifold topology, or preserve UVs, colors, material groups, skin weights, or custom normals. Expect blocky results; use a higher resolution for smaller voxels, within mobile limits. Real-device performance and visual validation are still required.
