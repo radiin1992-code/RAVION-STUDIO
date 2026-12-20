@@ -297,3 +297,12 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds `create_loft_surface`, which joins 2–20 ordered 3D cross-section rings. Each ring must contain the same 3–32 finite XYZ points; adjacent rings are connected into indexed triangles.
 - Supports open or closed cross-section loops, position/rotation, and basic PBR material settings. The generated mesh is bounded to 640 vertices and 1,216 triangles and is stored as a normal editable scene mesh with one Undo/Redo step.
 - This first version creates the connecting surface only: end caps are not generated, profile correspondence/order must be consistent between sections, and self-intersection or surface-fold detection is not implemented. Inspect normals and topology on complex profiles.
+
+
+### Parametric Wing Builder
+- Adds `create_wing_mesh` for a swept, tapered 3D wing with configurable span, root/tip chord, camber, thickness, and mesh resolution. Upper and lower surfaces are triangulated and joined along leading/trailing edges and spanwise end edges.
+- Generates a static editable mesh; it is a general stylized aerodynamic wing form, not a validated aircraft airfoil or structurally accurate part. Root/tip closure and normals should be visually checked for the intended shape.
+
+### Mesh Deformation
+- Adds `deform_mesh` for an existing unlocked static mesh, with twist, taper, bulge, and wave operations along local Y. The tool records one undo snapshot and recomputes normals and bounds.
+- Skinned meshes, morph targets, and interleaved position buffers are rejected. Deformation changes vertex positions directly; it is not a live modifier stack and cannot be adjusted after the operation except by Undo or another edit.
