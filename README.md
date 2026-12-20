@@ -130,3 +130,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Triangles are selected by their world-space centroid distance from the most recent brush hit and a minimum edge-length threshold based on the current brush radius. Each selected triangle is split into four using edge midpoints; triangles outside the brush region are retained.
 - The operation is one Undo/Redo step, recalculates normals and bounds, and remains compatible with Ravion JSON geometry and GLB export. A 100,000-triangle safety cap rejects an operation before replacing the mesh.
 - This is a manual local refinement action, not continuously adaptive Dynamic Topology. It uses triangle centroids rather than exact brush/triangle intersection, and rebuilds position-only geometry; UVs, colors, material groups, skin weights, and custom normals are not preserved. Inspect results on complex meshes.
+
+
+### Automatic brush-driven sculpt detail (experimental)
+- The Sculpt panel now has **Auto Detail** and a **Size** control. When enabled, moving the sculpt brush refines nearby large triangles automatically, before the active sculpt brush deforms them.
+- Refinement is local to triangles whose world-space centroid is inside the brush radius and whose longest edge exceeds the selected radius multiplier. Each pass is capped at 300 triangle splits; a stroke is capped at 2,500 splits and the mesh at 50,000 triangles for mobile safety. Refinement checks are spaced by brush movement to limit repeated work.
+- The whole sculpt stroke remains a single Undo/Redo step. Disable Auto Detail for existing manual sculpt behavior.
+- This is experimental adaptive triangle splitting, not Blender-equivalent Dynamic Topology or a full remesher. It uses centroid tests, does not collapse overly small edges, and rebuilds position-only non-indexed geometry. UVs, colors, material groups, skin weights, and custom normals are not preserved. Performance and visual quality still require real-device testing.
