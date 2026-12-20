@@ -133,7 +133,7 @@ function nextSocketMessage(socket, timeoutMs = 3000) {
 
 async function pairEditor() {
   const bridgeUrl = baseUrl.replace(/^http/, "ws") + "/bridge";
-  const socket = new WebSocket(bridgeUrl);
+  const socket = new WebSocket(bridgeUrl, { headers: { origin: "https://ravion-studio.onrender.com" } });
   await new Promise((resolve, reject) => {
     socket.once("open", resolve);
     socket.once("error", reject);
@@ -244,4 +244,18 @@ test("health endpoint handles a preflight only for the configured web origin", a
     headers: { origin: "https://untrusted.example" }
   });
   assert.equal(denied.status, 403);
+});
+
+
+test("WebSocket bridge rejects browser connections from untrusted origins", async () => {
+  const bridgeUrl = baseUrl.replace(/^http/, "ws") + "/bridge";
+  const socket = new WebSocket(bridgeUrl, { headers: { origin: "https://untrusted.example" } });
+  const outcome = await new Promise(resolve => {
+    socket.once("open", () => resolve("open"));
+    socket.once("unexpected-response", (_request, response) => resolve(response.statusCode));
+    socket.once("error", () => resolve("error"));
+  });
+  assert.notEqual(outcome, "open");
+  assert.ok(outcome === 403 || outcome === "error");
+  socket.terminate();
 });
