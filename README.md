@@ -291,3 +291,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds `create_extruded_profile`: converts a 3–100 point 2D XY polygon into a solid Z-depth mesh using Three.js ExtrudeGeometry. Supports depth and 1–8 extrusion steps; bevel is intentionally disabled for predictable mobile geometry budgets.
 - Both tools validate names, coordinates, transforms and PBR values before scene changes, enforce geometry budgets, compute bounds, and record one Undo/Redo step.
 - Polygon self-intersection is not currently detected; use simple non-self-intersecting profiles. These are geometry construction tools, not automatic character/dragon generators or a direct ChatGPT connection.
+
+
+### Loft Surface Builder
+- Adds `create_loft_surface`, which joins 2–20 ordered 3D cross-section rings. Each ring must contain the same 3–32 finite XYZ points; adjacent rings are connected into indexed triangles.
+- Supports open or closed cross-section loops, position/rotation, and basic PBR material settings. The generated mesh is bounded to 640 vertices and 1,216 triangles and is stored as a normal editable scene mesh with one Undo/Redo step.
+- This first version creates the connecting surface only: end caps are not generated, profile correspondence/order must be consistent between sections, and self-intersection or surface-fold detection is not implemented. Inspect normals and topology on complex profiles.
