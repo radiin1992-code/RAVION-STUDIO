@@ -50,3 +50,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - The transform gizmo moves the combined selected vertices.
 - Extrude, Inset, and Delete apply to all selected triangles in one operation.
 - Selection and operations remain triangle-based; connected-region topology and vertex welding are not implemented.
+
+
+### Merge / Weld coincident vertices
+- Weld scans the active mesh for vertices at the same position (0.0001 unit tolerance), creates one shared indexed vertex for each coincident position, and rebuilds vertex normals.
+- The operation is recorded in Undo/Redo and the indexed geometry is retained in Ravion JSON projects and GLB export.
+- This is positional welding across the entire mesh, not a distance-based merge of an arbitrary hand-picked vertex selection. Because vertices at matching positions are unified, hard-edge shading can become smoother after welding. UV seams and per-corner attributes are not preserved by this first implementation.
