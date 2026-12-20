@@ -318,3 +318,8 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds `create_surface_grid`, a domain-neutral tool for building a rectangular 3D surface from rows of XYZ control points. Useful for terrain patches, architectural panels, cloth-like surfaces, vehicle body panels, and organic forms.
 - Accepts 2–32 rows and 2–32 points per row, requiring consistent row lengths. Creates indexed triangles, supports position/rotation and PBR material settings, optional double-sided rendering, and one undo snapshot.
 - Produces an open surface without thickness or side walls. It does not automatically smooth, unwrap UVs, close boundaries, or detect folded/self-intersecting grids. Review triangle winding and normals for the chosen point order.
+
+
+### Solidify Surface Tool
+- Adds `solidify_mesh` for open static triangle surfaces. It builds offset front/back shells and stitches boundary edges into side walls, creating actual thickness. The original mesh is retained but hidden; the new mesh is a separate editable object.
+- Supports thickness, offset, and PBR material settings. Requires an open surface with clean boundary edges; closed meshes are rejected. Skinned meshes, morph targets, interleaved position buffers and non-manifold boundaries are not supported. UVs and custom per-vertex attributes are not transferred in this first version.
