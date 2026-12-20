@@ -597,8 +597,55 @@ function setupRavionAgentBridge(){
    connectRemote();
   }catch(error){remoteStatus.textContent='Device pairing failed · '+String(error?.message||error);}
  }
+ async function loadPairedDevices(){
+  const status=$('#ravionDeviceManagerStatus'),list=$('#ravionDeviceList');
+  const ownerToken=activeToken||tokenInput?.value.trim();
+  if(!ownerToken){if(status)status.textContent='Connect with the owner token first';return;}
+  if(status)status.textContent='Loading devices…';
+  try{
+   const endpoint=new URL(urlInput?.value.trim()||'wss://ravion-studio-connector.onrender.com/bridge');
+   endpoint.protocol='https:';endpoint.pathname='/devices';endpoint.search='';endpoint.hash='';
+   const response=await fetch(endpoint.toString(),{method:'GET',mode:'cors',cache:'no-store',headers:{authorization:'Bearer '+ownerToken}});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||'Owner authorization required');
+   if(list)list.replaceChildren();
+   const devices=Array.isArray(data.devices)?data.devices:[];
+   if(status)status.textContent=devices.length+' paired device(s)';
+   if(!devices.length&&list){const empty=document.createElement('div');empty.textContent='No paired devices yet';empty.style.cssText='font-size:10px;color:#aeb7c8;padding:8px';list.append(empty);}
+   for(const device of devices){
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;background:#101722;border:1px solid #30394b;border-radius:7px';
+    const details=document.createElement('div');details.style.cssText='min-width:0;display:grid;gap:3px';
+    const title=document.createElement('b');title.textContent=String(device.device_label||'Unknown device');title.style.cssText='font-size:10px;color:#e5eaf4;overflow-wrap:anywhere';
+    const last=document.createElement('span');last.textContent='Last active: '+(device.last_seen_at?new Date(device.last_seen_at).toLocaleString():'—');last.style.cssText='font-size:9px;color:#aeb7c8';
+    const state=document.createElement('span');state.textContent=device.revoked_at?'Revoked':(Date.parse(device.expires_at)>Date.now()?'Active':'Expired');state.style.cssText='font-size:9px;color:'+(device.revoked_at?'#ff8b8b':'#9ee7b0');
+    details.append(title,last,state);row.append(details);
+    if(!device.revoked_at&&Date.parse(device.expires_at)>Date.now()){
+     const revoke=document.createElement('button');revoke.textContent='Revoke';revoke.style.cssText='font-size:9px;padding:6px 8px;background:#49252d;flex:none';
+     revoke.addEventListener('click',()=>revokePairedDevice(device.id));row.append(revoke);
+    }
+    list?.append(row);
+   }
+  }catch(error){if(status)status.textContent='Device list failed · '+String(error?.message||error);}
+ }
+ async function revokePairedDevice(id){
+  const status=$('#ravionDeviceManagerStatus'),ownerToken=activeToken||tokenInput?.value.trim();
+  if(!ownerToken||!id)return;
+  if(!confirm('Revoke access for this device? It will need to be paired again.'))return;
+  if(status)status.textContent='Revoking device…';
+  try{
+   const endpoint=new URL(urlInput?.value.trim()||'wss://ravion-studio-connector.onrender.com/bridge');
+   endpoint.protocol='https:';endpoint.pathname='/devices/revoke';endpoint.search='';endpoint.hash='';
+   const response=await fetch(endpoint.toString(),{method:'POST',mode:'cors',cache:'no-store',headers:{authorization:'Bearer '+ownerToken,'content-type':'application/json'},body:JSON.stringify({id})});
+   const data=await response.json();
+   if(!response.ok||data.revoked!==true)throw new Error(data.error||'Device could not be revoked');
+   if(status)status.textContent='Device access revoked';
+   await loadPairedDevices();
+  }catch(error){if(status)status.textContent='Revocation failed · '+String(error?.message||error);}
+ }
  $('#ravionCreateDeviceCode')?.addEventListener('click',createDevicePairingCode);
  $('#ravionPairWithCode')?.addEventListener('click',exchangeDevicePairingCode);
+ $('#ravionLoadDevices')?.addEventListener('click',loadPairedDevices);
  function disconnectRemote(){shouldReconnect=false;sessionStorage.removeItem('ravionAutoReconnect');clearTimeout(reconnectTimer);reconnectTimer=null;const socket=remoteSocket;remoteSocket=null;socket?.close(1000,'Manual disconnect');remoteStatus.textContent='Disconnected';}
  $('#ravionBridgeConnect')?.addEventListener('click',connectRemote);$('#ravionBridgeDisconnect')?.addEventListener('click',disconnectRemote);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&shouldReconnect&&!remoteSocket)scheduleReconnect();});
