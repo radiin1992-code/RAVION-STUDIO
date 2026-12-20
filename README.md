@@ -43,3 +43,10 @@ Edge and face editing currently operates on the underlying triangle mesh. Face s
 - Delete Face: removes the selected triangle from the mesh.
 
 These operations currently target one selected triangle at a time. They rebuild a non-indexed triangle mesh; polygon regions, connected-face extrusion, edge-loop operations, and merge/weld are not implemented yet.
+
+
+### Multi-face selection
+- In Face mode, toggle Multi: ON to select or deselect multiple triangle markers.
+- The transform gizmo moves the combined selected vertices.
+- Extrude, Inset, and Delete apply to all selected triangles in one operation.
+- Selection and operations remain triangle-based; connected-region topology and vertex welding are not implemented.
