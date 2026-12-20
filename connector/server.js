@@ -13,7 +13,6 @@ const MAX_PENDING_CALLS = 64;
 const toolsByName = new Map();
 const pending = new Map();
 const pairingCodes = new Map();
-const deviceTokens = new Map();
 const PAIR_CODE_TTL_MS = 2 * 60 * 1000;
 const DEVICE_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 let editor = null;
@@ -45,12 +44,38 @@ function safeTokenEqual(value) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+function signDevicePayload(payload) {
+  return crypto.createHmac("sha256", TOKEN).update(payload).digest("base64url");
+}
+
+function createDeviceToken() {
+  const payload = Buffer.from(JSON.stringify({
+    v: 1,
+    exp: Date.now() + DEVICE_TOKEN_TTL_MS,
+    nonce: crypto.randomBytes(16).toString("base64url")
+  })).toString("base64url");
+  return `rav1.${payload}.${signDevicePayload(payload)}`;
+}
+
+function validDeviceToken(value) {
+  if (typeof value !== "string" || value.length > 512) return false;
+  const parts = value.split(".");
+  if (parts.length !== 3 || parts[0] !== "rav1") return false;
+  const [, payload, signature] = parts;
+  const expected = Buffer.from(signDevicePayload(payload));
+  const supplied = Buffer.from(signature);
+  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) return false;
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return data?.v === 1 && Number.isSafeInteger(data.exp) && data.exp > Date.now() &&
+      typeof data.nonce === "string" && data.nonce.length >= 16;
+  } catch {
+    return false;
+  }
+}
+
 function validAccessToken(value) {
-  if (safeTokenEqual(value)) return true;
-  const expiresAt = deviceTokens.get(value);
-  if (!expiresAt) return false;
-  if (expiresAt <= Date.now()) { deviceTokens.delete(value); return false; }
-  return true;
+  return safeTokenEqual(value) || validDeviceToken(value);
 }
 
 function authorized(req) {
@@ -150,8 +175,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 401, { error: "Pairing code is invalid or expired" }, corsForOrigin(req));
     }
     pairingCodes.delete(code);
-    const deviceToken = crypto.randomBytes(32).toString("base64url");
-    deviceTokens.set(deviceToken, Date.now() + DEVICE_TOKEN_TTL_MS);
+    const deviceToken = createDeviceToken();
     return json(res, 200, { token: deviceToken, expiresInSeconds: DEVICE_TOKEN_TTL_MS / 1000 }, corsForOrigin(req));
   }
 
