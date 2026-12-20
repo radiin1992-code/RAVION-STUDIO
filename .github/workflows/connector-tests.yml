@@ -10,6 +10,8 @@ on:
   pull_request:
     paths:
       - "connector/**"
+      - "src/main.js"
+      - "sw.js"
       - ".github/workflows/connector-tests.yml"
 
 jobs:
