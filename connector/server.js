@@ -206,6 +206,12 @@ const server = http.createServer(async (req, res) => {
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 256 * 1024 });
 server.on("upgrade", (req, socket, head) => {
+  const origin = req.headers.origin;
+  if (origin && origin !== WEB_ORIGIN) {
+    socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+    socket.destroy();
+    return;
+  }
   if (new URL(req.url, "http://localhost").pathname !== "/bridge") {
     socket.destroy();
     return;
