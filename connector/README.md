@@ -23,3 +23,7 @@ Open the RAVION editor, open Agent, enter the connector's WSS bridge URL and the
 
 ## Security
 All MCP requests and editor pairing require the secret token. Use HTTPS/WSS only. Tool calls can modify the open scene; review the requested operation before approving it in ChatGPT.
+
+
+## Pairing confirmation
+The editor reports a separate tools_registered acknowledgement after the connector validates and stores the tool catalog. The UI shows "Connected" only after this acknowledgement, rather than immediately after WebSocket authentication.
