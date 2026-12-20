@@ -157,7 +157,7 @@ async function invokeRavionTool(name,args={}){
   for(const key of ['position','rotation','scale'])if(args[key]!==undefined&&(!Array.isArray(args[key])||args[key].length!==3||!args[key].every(Number.isFinite)))throw new Error('Invalid '+key+' vector');
   for(const key of ['roughness','metalness'])if(args[key]!==undefined&&(!Number.isFinite(args[key])||args[key]<0||args[key]>1))throw new Error(key+' must be between 0 and 1');
   const mesh=addMesh('CustomMesh',{name:args.name,vertices:v,indices:idx,uvs:uv,position:args.position||[0,0,0],rotation:args.rotation,scale:args.scale,color:args.color,roughness:args.roughness,metalness:args.metalness,quiet:true});
-  recordHistory();updateStatus();return {created:true,name:mesh.name,vertices:vertexCount,triangles:triangleCount,indexed:!!idx,hasUV:!!uv,bounds:{min:mesh.geometry.boundingBox?.min.toArray(),max:mesh.geometry.boundingBox?.max.toArray()}}
+  mesh.geometry.computeBoundingBox();recordHistory();updateStatus();return {created:true,name:mesh.name,vertices:vertexCount,triangles:triangleCount,indexed:!!idx,hasUV:!!uv,bounds:{min:mesh.geometry.boundingBox?.min.toArray(),max:mesh.geometry.boundingBox?.max.toArray()}}
  }
  if(name==='create_mesh_plan'){
   if(!Array.isArray(args.parts)||args.parts.length<1||args.parts.length>80)throw new Error('Provide between 1 and 80 parts');
