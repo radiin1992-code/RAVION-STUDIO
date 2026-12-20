@@ -130,6 +130,8 @@ const ravionAgentToolSpecs=[
 {name:'create_tube_mesh',description:'Create a smooth 3D tube following a 3D control-point path using a Catmull-Rom curve.',inputSchema:{type:'object',properties:{name:{type:'string'},points:{type:'array',minItems:2,maxItems:80,items:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},radius:{type:'number',minimum:0.01,maximum:5},radialSegments:{type:'integer',minimum:3,maximum:16},tubularSegments:{type:'integer',minimum:4,maximum:128},closed:{type:'boolean'},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},position:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},required:['name','points'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'create_extruded_profile',description:'Extrude a flat 2D polygon profile in XY into a solid mesh along the Z axis.',inputSchema:{type:'object',properties:{name:{type:'string'},profile:{type:'array',minItems:3,maxItems:100,items:{type:'array',minItems:2,maxItems:2,items:{type:'number'}}},depth:{type:'number',minimum:0.01,maximum:30},steps:{type:'integer',minimum:1,maximum:8},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},position:{type:'array',minItems:3,maxItems:3,items:{type:'number'}},rotation:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},required:['name','profile','depth'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'create_loft_surface',description:'Create a 3D loft surface by connecting matching 3D cross-section rings. Every section must contain the same number of ordered points.',inputSchema:{type:'object',properties:{name:{type:'string'},sections:{type:'array',minItems:2,maxItems:20,items:{type:'array',minItems:3,maxItems:32,items:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}}},closedProfile:{type:'boolean'},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},position:{type:'array',minItems:3,maxItems:3,items:{type:'number'}},rotation:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},required:['name','sections'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
+{name:'create_wing_mesh',description:'Generate a parametric 3D wing mesh with tapered chord, sweep, camber and thickness.',inputSchema:{type:'object',properties:{name:{type:'string'},span:{type:'number',minimum:0.2,maximum:50},rootChord:{type:'number',minimum:0.1,maximum:20},tipChord:{type:'number',minimum:0.05,maximum:20},sweep:{type:'number',minimum:-15,maximum:15},camber:{type:'number',minimum:-2,maximum:2},thickness:{type:'number',minimum:0.005,maximum:2},spanSections:{type:'integer',minimum:2,maximum:24},chordSegments:{type:'integer',minimum:2,maximum:16},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},position:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},required:['name','span','rootChord','tipChord'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
+{name:'deform_mesh',description:'Apply a controlled non-destructive-to-scene-state geometry deformation to an existing unlocked static mesh: twist, taper, bulge or wave along local Y.',inputSchema:{type:'object',properties:{name:{type:'string'},operation:{type:'string',enum:['twist','taper','bulge','wave']},amount:{type:'number',minimum:-6.28,maximum:6.28},frequency:{type:'number',minimum:0.1,maximum:20}},required:['name','operation','amount'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'select_object',description:'Select a scene object by its exact name.',inputSchema:{type:'object',properties:{name:{type:'string'}},required:['name'],additionalProperties:false},annotations:{readOnlyHint:false}},
 {name:'transform_object',description:'Set position, Euler rotation in radians, and/or scale for an unlocked object.',inputSchema:{type:'object',properties:{name:{type:'string'},position:{type:'array',items:{type:'number'},minItems:3,maxItems:3},rotation:{type:'array',items:{type:'number'},minItems:3,maxItems:3},scale:{type:'array',items:{type:'number'},minItems:3,maxItems:3}},required:['name'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'set_material',description:'Set base color, roughness, metalness, opacity or emissive values on an object.',inputSchema:{type:'object',properties:{name:{type:'string'},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},opacity:{type:'number',minimum:0.05,maximum:1},emissive:{type:'string'},emissiveIntensity:{type:'number',minimum:0,maximum:5}},required:['name'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
@@ -144,6 +146,44 @@ async function invokeRavionTool(name,args={}){
   const type=args.type;if(!['Box','Sphere','Cylinder','Cone','Capsule','Torus','TorusKnot','Icosahedron','Plane'].includes(type))throw new Error('Unsupported primitive type');
   const opts={name:args.name,position:args.position,scale:args.scale,color:args.color,quiet:true};
   const mesh=addMesh(type,opts);return {created:true,name:mesh.name,type,position:mesh.position.toArray(),vertices:mesh.geometry.getAttribute('position')?.count||0,triangles:Math.floor((mesh.geometry.index?.count??mesh.geometry.getAttribute('position')?.count??0)/3)};
+ }
+ if(name==='create_wing_mesh'){
+  const {span,rootChord,tipChord}=args;
+  if(typeof args.name!=='string'||!args.name.trim()||args.name.length>80||objects.some(o=>o.name===args.name))throw new Error('Mesh name must be unique and 1-80 characters');
+  for(const [k,v,min,max] of [['span',span,.2,50],['rootChord',rootChord,.1,20],['tipChord',tipChord,.05,20],['sweep',args.sweep??0,-15,15],['camber',args.camber??0,-2,2],['thickness',args.thickness??.12,.005,2]])if(!Number.isFinite(v)||v<min||v>max)throw new Error('Invalid '+k+' value');
+  const ns=args.spanSections??12,nc=args.chordSegments??8;
+  if(!Number.isInteger(ns)||ns<2||ns>24||!Number.isInteger(nc)||nc<2||nc>16)throw new Error('Wing resolution out of range');
+  if(args.color!==undefined&&!/^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(args.color))throw new Error('Invalid hex color');
+  for(const k of ['roughness','metalness'])if(args[k]!==undefined&&(!Number.isFinite(args[k])||args[k]<0||args[k]>1))throw new Error(k+' must be between 0 and 1');
+  const vertices=[],indices=[],rows=ns+1,cols=nc+1,half=span/2,sweep=args.sweep??0,camber=args.camber??0,thick=args.thickness??.12;
+  for(let side=0;side<2;side++)for(let j=0;j<=ns;j++){const t=j/ns,chord=rootChord+(tipChord-rootChord)*t,offset=sweep*t;
+   for(let i=0;i<=nc;i++){const u=i/nc,x=offset+(u-.5)*chord,y=(t-.5)*span,camberZ=camber*4*u*(1-u)*Math.sin(Math.PI*t),profile=Math.sin(Math.PI*u)*thick*(1-.35*t),z=camberZ+(side===0?profile:-profile);vertices.push(x,y,z);}
+  }
+  const layer=rows*cols;
+  for(let side=0;side<2;side++)for(let j=0;j<ns;j++)for(let i=0;i<nc;i++){const a=side*layer+j*cols+i,b=a+1,c=a+cols,d=c+1;if(side===0)indices.push(a,b,c,b,d,c);else indices.push(a,c,b,b,c,d);}
+  for(let j=0;j<ns;j++)for(const i of [0,nc]){const a=j*cols+i,b=(j+1)*cols+i,c=layer+a,d=layer+b;indices.push(a,c,b,b,c,d);}
+  for(let i=0;i<nc;i++){const a=i,b=i+1,c=layer+a,d=layer+b,e=ns*cols+i,f=e+1,g=layer+e,h=layer+f;indices.push(a,b,c,b,d,c,e,g,f,f,g,h);}
+  const mesh=addMesh('CustomMesh',{name:args.name,vertices,indices,position:args.position||[0,0,0],color:args.color,roughness:args.roughness,metalness:args.metalness,quiet:true});
+  mesh.geometry.computeBoundingBox();recordHistory();updateStatus();return {created:true,name:mesh.name,kind:'parametric-wing',span,rootChord,tipChord,vertices:vertices.length/3,triangles:indices.length/3,spanSections:ns,chordSegments:nc};
+ }
+ if(name==='deform_mesh'){
+  const mesh=objects.find(o=>o.name===args.name);if(!mesh)throw new Error('Object not found');
+  if(mesh.userData.ravionLocked)throw new Error('Object is locked');
+  if(mesh.isSkinnedMesh||mesh.geometry.morphAttributes&&Object.keys(mesh.geometry.morphAttributes).length)throw new Error('Skinned or morph-target meshes are not supported');
+  const attr=mesh.geometry.getAttribute('position');if(!attr||attr.isInterleavedBufferAttribute)throw new Error('Unsupported position buffer');
+  if(!['twist','taper','bulge','wave'].includes(args.operation)||!Number.isFinite(args.amount)||Math.abs(args.amount)>6.28)throw new Error('Invalid deformation settings');
+  const frequency=args.frequency??2;if(!Number.isFinite(frequency)||frequency<.1||frequency>20)throw new Error('Frequency must be between 0.1 and 20');
+  const pos=Array.from({length:attr.count},(_,i)=>[attr.getX(i),attr.getY(i),attr.getZ(i)]);
+  let minY=Infinity,maxY=-Infinity;for(const p of pos){minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]);}const range=Math.max(1e-8,maxY-minY);
+  recordHistory();
+  for(let i=0;i<attr.count;i++){let [x,y,z]=pos[i],t=(y-minY)/range;
+   if(args.operation==='twist'){const a=args.amount*t,c=Math.cos(a),s=Math.sin(a);attr.setXYZ(i,x*c-z*s,y,x*s+z*c);}
+   else if(args.operation==='taper'){const f=Math.max(.05,1+args.amount*t);attr.setXYZ(i,x*f,y,z*f);}
+   else if(args.operation==='bulge'){const f=1+args.amount*Math.sin(Math.PI*t);attr.setXYZ(i,x*f,y,z*f);}
+   else {attr.setXYZ(i,x,y,z+args.amount*Math.sin(t*Math.PI*frequency));}
+  }
+  attr.needsUpdate=true;mesh.geometry.computeVertexNormals();mesh.geometry.computeBoundingBox();mesh.geometry.computeBoundingSphere();if(selected===mesh&&editMode)buildEditMarkers();updateStatus();
+  return {deformed:true,name:mesh.name,operation:args.operation,amount:args.amount,vertices:attr.count};
  }
  if(name==='create_loft_surface'){
   const sections=args.sections;
