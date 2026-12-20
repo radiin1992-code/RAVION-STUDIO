@@ -372,3 +372,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds the mutating Agent tool `insert_quad_loop_cut`. It traces the inferred quad strip, finds the two source triangles for each span, intersects the midpoint-to-midpoint cut with their shared diagonal, and replaces each eligible triangle with three triangles.
 - It rebuilds a non-indexed BufferGeometry, preserves supported per-vertex attributes by linear interpolation (including normalized input attributes), normalizes interpolated normals/tangents, and reconstructs material groups. It refuses meshes containing degenerate/collapsed triangles rather than silently dropping them. The original mesh is modified in place and the operation is undoable.
 - This is a destructive best-effort triangle-mesh operation, not a general Blender Loop Cut. It only handles inferred nearly planar triangle-pair quads; rejects skinned, morph-target and interleaved-attribute meshes. Inspect the preview first and save a project copy before using it on important assets.
+
+
+### Destructive Inferred Quad Loop Cut
+- The Agent tool `insert_quad_loop_cut` traces an inferred quad strip, finds each cut intersection with the shared diagonal, splits the two triangles per span, and rebuilds non-indexed triangle geometry.
+- It interpolates supported per-vertex attributes (including UVs) and preserves material groups. Skinned, morph-target, interleaved, degenerate, and irregularly paired geometry is rejected or skipped with diagnostics.
+- Undo history is recorded before replacing the source geometry. This remains a best-effort triangle-mesh approximation, not a general polygon Loop Cut.
