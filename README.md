@@ -284,3 +284,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds `create_custom_mesh` to the browser-agent tool surface. It creates a real Three.js BufferGeometry from explicit XYZ vertex positions, optional triangle indices, and optional per-vertex UV coordinates.
 - Input is validated before scene mutation: 3–3,000 vertices, at most 6,000 triangles, finite coordinates, triangle-aligned index lists, in-range indices, UV count matching vertices, unique object name, valid transforms, and bounded PBR values.
 - The mesh is created in the existing scene with computed vertex normals and bounds, and the operation is recorded in Undo/Redo. This is a triangle-mesh construction API, not an automatic sculpting or remeshing engine; callers must supply the geometry.
+
+
+### Procedural Geometry Toolkit
+- Adds `create_tube_mesh`: builds a real indexed TubeGeometry along 2–80 finite 3D control points using a Catmull-Rom curve, with validated radius, radial/tubular segment counts and optional closed loop.
+- Adds `create_extruded_profile`: converts a 3–100 point 2D XY polygon into a solid Z-depth mesh using Three.js ExtrudeGeometry. Supports depth and 1–8 extrusion steps; bevel is intentionally disabled for predictable mobile geometry budgets.
+- Both tools validate names, coordinates, transforms and PBR values before scene changes, enforce geometry budgets, compute bounds, and record one Undo/Redo step.
+- Polygon self-intersection is not currently detected; use simple non-self-intersecting profiles. These are geometry construction tools, not automatic character/dragon generators or a direct ChatGPT connection.
