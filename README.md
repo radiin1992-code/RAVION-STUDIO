@@ -123,3 +123,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Added a Subdivision Level control (1–3) to choose how many successive subdivision passes to apply. Each pass still enforces the 100,000-triangle cap before rebuilding that pass.
 - Added an Add Detail action inside Sculpt mode so a selected mesh can be refined without leaving the sculpt workspace. This is uniform pre-subdivision, not dynamic topology: it refines the entire mesh rather than only the brush area, and each pass is a separate Undo/Redo step.
 - Use Level 1 for a modest density increase on mobile. Higher levels grow triangle counts by roughly four times per pass, so performance depends heavily on the starting mesh.
+
+
+### Local sculpt detail refinement (first implementation)
+- In Sculpt mode, move the brush over the target area, then press **Detail at Brush** to refine nearby triangles only.
+- Triangles are selected by their world-space centroid distance from the most recent brush hit and a minimum edge-length threshold based on the current brush radius. Each selected triangle is split into four using edge midpoints; triangles outside the brush region are retained.
+- The operation is one Undo/Redo step, recalculates normals and bounds, and remains compatible with Ravion JSON geometry and GLB export. A 100,000-triangle safety cap rejects an operation before replacing the mesh.
+- This is a manual local refinement action, not continuously adaptive Dynamic Topology. It uses triangle centroids rather than exact brush/triangle intersection, and rebuilds position-only geometry; UVs, colors, material groups, skin weights, and custom normals are not preserved. Inspect results on complex meshes.
