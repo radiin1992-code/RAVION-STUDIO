@@ -334,3 +334,8 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds `subdivide_mesh` to the RAVION agent API. It applies one or two levels of the editor's existing triangle-subdivision routine to a named unlocked static mesh and records the edit in Undo/Redo.
 - The operation refines every triangle into four smaller triangles per level and applies boundary-aware smoothing to the generated vertex positions. A 100,000-triangle output safety limit is checked before editing.
 - This is triangle subdivision, not a true quad-based Loop Cut/edge-ring insertion tool. It rebuilds position-only geometry, so UVs, colors, skin data, custom attributes and material groups are not preserved. Skinned and morph-target meshes are rejected.
+
+
+### Agent Mesh Topology Inspection
+- Adds the read-only `inspect_mesh_topology` tool. It reports unique position vertices, triangle count, unique edges, boundary edges, and non-manifold edges, including a bounded list of edge endpoints and lengths in local coordinates.
+- Edge identity is inferred by rounding local positions to five decimal places. The report is diagnostic only; it does not prove watertightness or identify reliable quad edge loops, and it does not modify the mesh.
