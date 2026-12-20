@@ -26,7 +26,7 @@ RAVION STUDIO is an online-first, mobile-first 3D editor built as a standard HTM
 - Basic lights and grid controls
 
 ## Not implemented yet
-Vertex editing currently supports selecting and moving individual geometry vertices. A conservative aligned-edge-chain selector and a growing set of triangle-topology tools are available; full quad-aware edge loops and a complete topology toolkit are not implemented yet. Triangle face selection, extrusion, inset, and positional vertex welding are available in limited forms described below. This is an evolving first-stage editor, not a Blender replacement. Limited triangle topology tools, a first-generation vertex-brush Sculpt mode, and Loop-style triangle subdivision are implemented. UV editing, PBR texture maps, armatures, animation timeline, physics, cloud storage, Roblox-native RBXM/RBXL export, and the ChatGPT-to-app MCP bridge are not implemented yet. Do not treat GLB as a Roblox place/model file; native Roblox export needs a dedicated tested pipeline.
+Vertex editing currently supports selecting and moving individual geometry vertices. A conservative aligned-edge-chain selector and a growing set of triangle-topology tools are available; full quad-aware edge loops and a complete topology toolkit are not implemented yet. Triangle face selection, extrusion, inset, and positional vertex welding are available in limited forms described below. This is an evolving first-stage editor, not a Blender replacement. Limited triangle topology tools, a first-generation vertex-brush Sculpt mode, and multi-level Loop-style triangle subdivision are implemented. UV editing, PBR texture maps, armatures, animation timeline, physics, cloud storage, Roblox-native RBXM/RBXL export, and the ChatGPT-to-app MCP bridge are not implemented yet. Do not treat GLB as a Roblox place/model file; native Roblox export needs a dedicated tested pipeline.
 
 
 ### Edit selection modes
@@ -117,3 +117,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Boundary vertices use a boundary smoothing rule; interior edge points use the two adjacent triangle vertices when available. Non-manifold edges fall back to midpoint placement.
 - The operation is one Undo/Redo step and the resulting position/index geometry is included in Ravion JSON projects and GLB export. Repeated presses add further levels, with a 100,000-triangle safety cap.
 - This implementation rebuilds a position-only triangle mesh and welds coincident positions within 0.00001 units to infer shared topology. UV seams, material groups, custom normals, colors, skin weights, and disconnected-but-coincident shells are not preserved. It is not a full production subdivision-surface modifier; inspect results on complex or non-manifold meshes.
+
+
+### Multi-level detail preparation
+- Added a Subdivision Level control (1–3) to choose how many successive subdivision passes to apply. Each pass still enforces the 100,000-triangle cap before rebuilding that pass.
+- Added an Add Detail action inside Sculpt mode so a selected mesh can be refined without leaving the sculpt workspace. This is uniform pre-subdivision, not dynamic topology: it refines the entire mesh rather than only the brush area, and each pass is a separate Undo/Redo step.
+- Use Level 1 for a modest density increase on mobile. Higher levels grow triangle counts by roughly four times per pass, so performance depends heavily on the starting mesh.
