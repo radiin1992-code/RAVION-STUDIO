@@ -278,3 +278,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Each part supports position, Euler rotation, scale, color, roughness and metalness. Inputs are validated before scene changes; duplicate names, unsupported geometry, malformed vectors and invalid material values are rejected.
 - Successful plans are committed as one Undo/Redo history step. This is a procedural multi-part assembly foundation, not sculpted organic topology or automatic high-detail mesh generation.
 - WebMCP registration follows the current Chrome API: `AbortSignal` is passed as the second `registerTool(tool, options)` argument, registration promises are collected with `Promise.allSettled`, and `waitForToolsUntil()` is used when available. Tool execution returns JSON-serializable values directly.
+
+
+### Custom Mesh Agent Tool
+- Adds `create_custom_mesh` to the browser-agent tool surface. It creates a real Three.js BufferGeometry from explicit XYZ vertex positions, optional triangle indices, and optional per-vertex UV coordinates.
+- Input is validated before scene mutation: 3–3,000 vertices, at most 6,000 triangles, finite coordinates, triangle-aligned index lists, in-range indices, UV count matching vertices, unique object name, valid transforms, and bounded PBR values.
+- The mesh is created in the existing scene with computed vertex normals and bounds, and the operation is recorded in Undo/Redo. This is a triangle-mesh construction API, not an automatic sculpting or remeshing engine; callers must supply the geometry.
