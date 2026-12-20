@@ -215,3 +215,33 @@ test("editor disconnect safely fails an in-flight tool call", async () => {
   assert.equal(response.status, 200);
   assert.match(body.result.content[0].text, /disconnected/i);
 });
+
+
+test("health endpoint allows only the configured RAVION web origin", async () => {
+  const allowed = await fetch(`${baseUrl}/healthz`, {
+    headers: { origin: "https://ravion-studio.onrender.com" }
+  });
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "https://ravion-studio.onrender.com");
+
+  const denied = await fetch(`${baseUrl}/healthz`, {
+    headers: { origin: "https://untrusted.example" }
+  });
+  assert.equal(denied.status, 200);
+  assert.equal(denied.headers.get("access-control-allow-origin"), null);
+});
+
+test("health endpoint handles a preflight only for the configured web origin", async () => {
+  const allowed = await fetch(`${baseUrl}/healthz`, {
+    method: "OPTIONS",
+    headers: { origin: "https://ravion-studio.onrender.com" }
+  });
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get("access-control-allow-methods"), "GET, OPTIONS");
+
+  const denied = await fetch(`${baseUrl}/healthz`, {
+    method: "OPTIONS",
+    headers: { origin: "https://untrusted.example" }
+  });
+  assert.equal(denied.status, 403);
+});
