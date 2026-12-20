@@ -134,6 +134,7 @@ const ravionAgentToolSpecs=[
 {name:'deform_mesh',description:'Apply a controlled non-destructive-to-scene-state geometry deformation to an existing unlocked static mesh: twist, taper, bulge or wave along local Y.',inputSchema:{type:'object',properties:{name:{type:'string'},operation:{type:'string',enum:['twist','taper','bulge','wave']},amount:{type:'number',minimum:-6.28,maximum:6.28},frequency:{type:'number',minimum:0.1,maximum:20}},required:['name','operation','amount'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'create_dragon_body',description:'Create an organic tapered dragon body, neck and tail mesh along a 3D spine path using a variable radius profile.',inputSchema:{type:'object',properties:{name:{type:'string'},spine:{type:'array',minItems:3,maxItems:32,items:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},radiusProfile:{type:'array',minItems:3,maxItems:32,items:{type:'number',minimum:0.02,maximum:5}},sections:{type:'integer',minimum:8,maximum:64},radialSegments:{type:'integer',minimum:6,maximum:24},widthScale:{type:'number',minimum:0.5,maximum:2},heightScale:{type:'number',minimum:0.5,maximum:2},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},position:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},required:['name','spine','radiusProfile'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'create_surface_grid',description:'Create a general-purpose 3D surface from a rectangular grid of XYZ control points, suitable for terrain patches, panels, cloth-like surfaces and organic forms.',inputSchema:{type:'object',properties:{name:{type:'string'},rows:{type:'array',minItems:2,maxItems:32,items:{type:'array',minItems:2,maxItems:32,items:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}}},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},doubleSided:{type:'boolean'},position:{type:'array',minItems:3,maxItems:3,items:{type:'number'}},rotation:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},required:['name','rows'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
+{name:'solidify_mesh',description:'Give an open static triangle surface real thickness by offsetting both sides and stitching its boundary edges.',inputSchema:{type:'object',properties:{name:{type:'string'},thickness:{type:'number',minimum:0.001,maximum:10},offset:{type:'number',minimum:-1,maximum:1},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1}},required:['name','thickness'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'select_object',description:'Select a scene object by its exact name.',inputSchema:{type:'object',properties:{name:{type:'string'}},required:['name'],additionalProperties:false},annotations:{readOnlyHint:false}},
 {name:'transform_object',description:'Set position, Euler rotation in radians, and/or scale for an unlocked object.',inputSchema:{type:'object',properties:{name:{type:'string'},position:{type:'array',items:{type:'number'},minItems:3,maxItems:3},rotation:{type:'array',items:{type:'number'},minItems:3,maxItems:3},scale:{type:'array',items:{type:'number'},minItems:3,maxItems:3}},required:['name'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'set_material',description:'Set base color, roughness, metalness, opacity or emissive values on an object.',inputSchema:{type:'object',properties:{name:{type:'string'},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},opacity:{type:'number',minimum:0.05,maximum:1},emissive:{type:'string'},emissiveIntensity:{type:'number',minimum:0,maximum:5}},required:['name'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
@@ -148,6 +149,37 @@ async function invokeRavionTool(name,args={}){
   const type=args.type;if(!['Box','Sphere','Cylinder','Cone','Capsule','Torus','TorusKnot','Icosahedron','Plane'].includes(type))throw new Error('Unsupported primitive type');
   const opts={name:args.name,position:args.position,scale:args.scale,color:args.color,quiet:true};
   const mesh=addMesh(type,opts);return {created:true,name:mesh.name,type,position:mesh.position.toArray(),vertices:mesh.geometry.getAttribute('position')?.count||0,triangles:Math.floor((mesh.geometry.index?.count??mesh.geometry.getAttribute('position')?.count??0)/3)};
+ }
+ if(name==='solidify_mesh'){
+  const mesh=objects.find(o=>o.name===args.name);
+  if(!mesh)throw new Error('Object not found');
+  if(mesh.userData.ravionLocked)throw new Error('Object is locked');
+  if(mesh.isSkinnedMesh||Object.keys(mesh.geometry.morphAttributes||{}).length)throw new Error('Skinned and morph-target meshes are not supported');
+  if(!Number.isFinite(args.thickness)||args.thickness<.001||args.thickness>10)throw new Error('Thickness must be between 0.001 and 10');
+  const offset=args.offset??0;if(!Number.isFinite(offset)||offset< -1||offset>1)throw new Error('Offset must be between -1 and 1');
+  const src=mesh.geometry,attr=src.getAttribute('position'),index=src.index?.array;
+  if(!attr||attr.isInterleavedBufferAttribute)throw new Error('Unsupported position buffer');
+  const faceCount=Math.floor((index?.length??attr.count)/3);if(faceCount<1||faceCount>50000)throw new Error('Mesh triangle count is outside supported limits');
+  const canonical=[],lookup=new Map(),base=[];
+  for(let i=0;i<attr.count;i++){const key=[attr.getX(i),attr.getY(i),attr.getZ(i)].map(v=>Math.round(v*100000)).join(',');let id=lookup.get(key);if(id===undefined){id=base.length/3;lookup.set(key,id);base.push(attr.getX(i),attr.getY(i),attr.getZ(i));}canonical[i]=id;}
+  const faces=[],edgeMap=new Map(),addEdge=(a,b)=>{const lo=Math.min(a,b),hi=Math.max(a,b),key=lo+':'+hi;let e=edgeMap.get(key);if(!e){e={a,b,count:0};edgeMap.set(key,e)}e.count++;};
+  for(let f=0;f<faceCount;f++){const raw=index?[index[f*3],index[f*3+1],index[f*3+2]]:[f*3,f*3+1,f*3+2],tri=raw.map(i=>canonical[i]);if(new Set(tri).size!==3)continue;faces.push(tri);addEdge(tri[0],tri[1]);addEdge(tri[1],tri[2]);addEdge(tri[2],tri[0]);}
+  const boundary=[...edgeMap.values()].filter(e=>e.count===1);
+  if(!boundary.length)throw new Error('No open boundary found; Solidify currently requires an open surface');
+  if([...edgeMap.values()].some(e=>e.count>2))throw new Error('Non-manifold edges detected; repair the mesh first');
+  const normals=Array.from({length:base.length/3},()=>new THREE.Vector3());
+  for(const tri of faces){const a=new THREE.Vector3(base[tri[0]*3],base[tri[0]*3+1],base[tri[0]*3+2]),b=new THREE.Vector3(base[tri[1]*3],base[tri[1]*3+1],base[tri[1]*3+2]),c=new THREE.Vector3(base[tri[2]*3],base[tri[2]*3+1],base[tri[2]*3+2]),n=new THREE.Vector3().subVectors(b,a).cross(new THREE.Vector3().subVectors(c,a));for(const id of tri)normals[id].add(n);}
+  const half=args.thickness*.5,vertices=[];
+  for(let side=0;side<2;side++)for(let i=0;i<normals.length;i++){const n=normals[i].lengthSq()>1e-16?normals[i].normalize():new THREE.Vector3(0,1,0),distance=side===0?half*(1+offset):-half*(1-offset),p=new THREE.Vector3(base[i*3],base[i*3+1],base[i*3+2]).addScaledVector(n,distance);vertices.push(p.x,p.y,p.z);}
+  const count=base.length/3,indices=[];
+  for(const tri of faces)indices.push(tri[0],tri[1],tri[2],count+tri[2],count+tri[1],count+tri[0]);
+  for(const e of boundary){const a=e.a,b=e.b,c=count+e.a,d=count+e.b;indices.push(a,b,c,b,d,c);}
+  if(vertices.length/3>100000||indices.length/3>200000)throw new Error('Solidify output exceeds safety budget');
+  const mat=Array.isArray(mesh.material)?mesh.material[0]:mesh.material,color=args.color??'#'+mat.color.getHexString(),roughness=args.roughness??mat.roughness,metalness=args.metalness??mat.metalness;
+  let solidName=mesh.name+'_Solid',suffix=2;while(objects.some(o=>o.name===solidName))solidName=mesh.name+'_Solid_'+suffix++;
+  const replacement=addMesh('CustomMesh',{name:solidName,vertices,indices,position:mesh.position.toArray(),rotation:[mesh.rotation.x,mesh.rotation.y,mesh.rotation.z],scale:mesh.scale.toArray(),color,roughness,metalness,quiet:true});
+  recordHistory();mesh.visible=false;replacement.userData.solidifiedFrom=mesh.name;select(replacement);updateStatus();
+  return {created:true,name:replacement.name,source:mesh.name,thickness:args.thickness,offset,vertices:vertices.length/3,triangles:indices.length/3,boundaryEdges:boundary.length,originalHidden:true};
  }
  if(name==='create_surface_grid'){
   const rows=args.rows;
