@@ -306,3 +306,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 ### Mesh Deformation
 - Adds `deform_mesh` for an existing unlocked static mesh, with twist, taper, bulge, and wave operations along local Y. The tool records one undo snapshot and recomputes normals and bounds.
 - Skinned meshes, morph targets, and interleaved position buffers are rejected. Deformation changes vertex positions directly; it is not a live modifier stack and cannot be adjusted after the operation except by Undo or another edit.
+
+
+### Procedural Dragon Body
+- Adds `create_dragon_body`: a capped organic tube mesh following a 3D Catmull–Rom spine, with a radius profile that tapers or expands from neck through torso to tail.
+- Controls include 3–32 spine points, matching radius values, 8–64 longitudinal sections, 6–24 radial segments, width/height scaling, position and PBR material settings. The generated static mesh is capped at both ends and is editable as a standard scene mesh.
+- This builds a continuous body/neck/tail base only. It does not generate a dragon head, legs, scales, spikes, wing joints, skeleton, or animation. Check the end-cap normals and shape in the viewport for unusual spine directions.
