@@ -158,14 +158,15 @@ async function pairEditor() {
   return socket;
 }
 
-async function mcpRequest(id, method, params = {}) {
+async function mcpRequest(id, method, params = {}, signal) {
   return fetch(`${baseUrl}/mcp`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${token}`,
       "content-type": "application/json"
     },
-    body: JSON.stringify({ jsonrpc: "2.0", id, method, params })
+    body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+    signal
   });
 }
 
@@ -258,4 +259,21 @@ test("WebSocket bridge rejects browser connections from untrusted origins", asyn
   assert.notEqual(outcome, "open");
   assert.ok(outcome === 403 || outcome === "error");
   socket.terminate();
+});
+
+
+test("client disconnect cancels its pending editor request", async () => {
+  const editorSocket = await pairEditor();
+  try {
+    const incomingCall = nextSocketMessage(editorSocket);
+    const controller = new AbortController();
+    const responsePromise = mcpRequest(13, "tools/call", { name: "test_scene_info", arguments: {} }, controller.signal);
+    const call = await incomingCall;
+    assert.equal(call.type, "tool_call");
+    controller.abort();
+    await assert.rejects(responsePromise, error => error.name === "AbortError");
+    const statusResponse = await mcpRequest(14, "tools/call", { name: "ravion_editor_status", arguments: {} });
+    const statusBody = await statusResponse.json();
+    assert.equal(statusBody.result.structuredContent.connected, true);
+  } finally { editorSocket.close(); }
 });
