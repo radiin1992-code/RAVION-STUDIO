@@ -13,7 +13,9 @@ const MAX_PENDING_CALLS = 64;
 const toolsByName = new Map();
 const pending = new Map();
 const pairingCodes = new Map();
+const pairingAttempts = new Map();
 const PAIR_CODE_TTL_MS = 2 * 60 * 1000;
+const MAX_PAIR_ATTEMPTS = 12;
 const DEVICE_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 let editor = null;
 let editorReady = false;
@@ -81,6 +83,25 @@ function validAccessToken(value) {
 function authorized(req) {
   const header = req.headers.authorization || "";
   return header.startsWith("Bearer ") && validAccessToken(header.slice(7));
+}
+
+function pairingClientKey(req) {
+  const forwarded = req.headers["x-forwarded-for"];
+  const address = typeof forwarded === "string" ? forwarded.split(",")[0].trim() : "";
+  return address || req.socket.remoteAddress || "unknown";
+}
+
+function consumePairingAttempt(req) {
+  const key = pairingClientKey(req);
+  const now = Date.now();
+  let item = pairingAttempts.get(key);
+  if (!item || item.resetAt <= now) {
+    item = { count: 0, resetAt: now + PAIR_CODE_TTL_MS };
+    pairingAttempts.set(key, item);
+  }
+  item.count += 1;
+  for (const [client, state] of pairingAttempts) if (state.resetAt <= now) pairingAttempts.delete(client);
+  return item.count <= MAX_PAIR_ATTEMPTS;
 }
 
 function corsForOrigin(req) {
@@ -168,6 +189,9 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { code, expiresInSeconds: PAIR_CODE_TTL_MS / 1000 }, corsForOrigin(req));
     }
 
+    if (!consumePairingAttempt(req)) {
+      return json(res, 429, { error: "Too many pairing attempts. Wait 2 minutes and try again." }, corsForOrigin(req));
+    }
     const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
     const pairing = pairingCodes.get(code);
     if (!pairing || pairing.expiresAt <= Date.now()) {
