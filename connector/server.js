@@ -12,6 +12,10 @@ const MAX_TOOLS = 180;
 const MAX_PENDING_CALLS = 64;
 const toolsByName = new Map();
 const pending = new Map();
+const pairingCodes = new Map();
+const deviceTokens = new Map();
+const PAIR_CODE_TTL_MS = 2 * 60 * 1000;
+const DEVICE_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 let editor = null;
 let editorReady = false;
 
@@ -41,9 +45,22 @@ function safeTokenEqual(value) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+function validAccessToken(value) {
+  if (safeTokenEqual(value)) return true;
+  const expiresAt = deviceTokens.get(value);
+  if (!expiresAt) return false;
+  if (expiresAt <= Date.now()) { deviceTokens.delete(value); return false; }
+  return true;
+}
+
 function authorized(req) {
   const header = req.headers.authorization || "";
-  return header.startsWith("Bearer ") && safeTokenEqual(header.slice(7));
+  return header.startsWith("Bearer ") && validAccessToken(header.slice(7));
+}
+
+function corsForOrigin(req) {
+  const origin = req.headers.origin;
+  return origin === WEB_ORIGIN ? { "access-control-allow-origin": origin, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "authorization, content-type", "access-control-max-age": "600", "vary": "Origin" } : {};
 }
 
 async function readJsonBody(req) {
@@ -98,6 +115,44 @@ const server = http.createServer(async (req, res) => {
       editorConnected: editorReady,
       registeredTools: toolsByName.size
     }, cors);
+  }
+
+  if (url.pathname === "/pair/create" || url.pathname === "/pair/exchange") {
+    const origin = req.headers.origin;
+    if (origin && origin !== WEB_ORIGIN) return json(res, 403, { error: "Origin not allowed" });
+    if (req.method === "OPTIONS") {
+      if (origin !== WEB_ORIGIN) return json(res, 403, { error: "Origin not allowed" });
+      res.writeHead(204, corsForOrigin(req));
+      return res.end();
+    }
+    if (req.method !== "POST") return json(res, 405, { error: "POST required" }, corsForOrigin(req));
+    let body;
+    try { body = await readJsonBody(req); }
+    catch (error) { return json(res, error.status || 400, { error: error.message }, corsForOrigin(req)); }
+
+    if (url.pathname === "/pair/create") {
+      const ownerToken = (req.headers.authorization || "").startsWith("Bearer ") ? req.headers.authorization.slice(7) : "";
+      if (!req.headers.origin || origin !== WEB_ORIGIN || !safeTokenEqual(ownerToken)) {
+        return json(res, 401, { error: "Owner authentication required" }, corsForOrigin(req));
+      }
+      for (const [code, item] of pairingCodes) if (item.expiresAt <= Date.now()) pairingCodes.delete(code);
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      do { code = Array.from(crypto.randomBytes(6), byte => alphabet[byte % alphabet.length]).join(""); } while (pairingCodes.has(code));
+      pairingCodes.set(code, { expiresAt: Date.now() + PAIR_CODE_TTL_MS });
+      return json(res, 200, { code, expiresInSeconds: PAIR_CODE_TTL_MS / 1000 }, corsForOrigin(req));
+    }
+
+    const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+    const pairing = pairingCodes.get(code);
+    if (!pairing || pairing.expiresAt <= Date.now()) {
+      pairingCodes.delete(code);
+      return json(res, 401, { error: "Pairing code is invalid or expired" }, corsForOrigin(req));
+    }
+    pairingCodes.delete(code);
+    const deviceToken = crypto.randomBytes(32).toString("base64url");
+    deviceTokens.set(deviceToken, Date.now() + DEVICE_TOKEN_TTL_MS);
+    return json(res, 200, { token: deviceToken, expiresInSeconds: DEVICE_TOKEN_TTL_MS / 1000 }, corsForOrigin(req));
   }
 
   if (url.pathname === "/status" && req.method === "GET") {
@@ -254,7 +309,7 @@ wss.on("connection", ws => {
     try { msg = JSON.parse(raw.toString()); } catch { return; }
 
     if (!authenticated) {
-      if (msg.type !== "auth" || !safeTokenEqual(msg.token)) {
+      if (msg.type !== "auth" || !validAccessToken(msg.token)) {
         ws.close(1008, "Unauthorized");
         return;
       }
