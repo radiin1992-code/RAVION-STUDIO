@@ -246,3 +246,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds separate Remove Duplicates and Remove Degenerate actions. They rebuild triangle buffers while retaining supported per-vertex attributes (including UVs, colors, normals and skin attributes) and restore material groups in triangle order.
 - Repairs are destructive geometry edits but are recorded in Undo/Redo history. Invalid triangles with bad indices or non-finite positions are also discarded during either repair pass.
 - This is triangle-buffer cleanup, not a complete mesh-healing system. It does not close boundary holes, resolve self-intersections, orient shells, merge disconnected components, or guarantee watertight output. Custom interleaved attributes and morph targets are not preserved by this pass.
+
+
+### Mesh Optimization Studio · indexed buffer optimization
+- Adds Optimize Buffers in Edit Mode. It converts repeated per-corner vertex records into a compact indexed BufferGeometry by matching the complete set of supported vertex-attribute values. This can reduce duplicated vertex storage without intentionally changing triangle positions or attribute seams.
+- Material groups and supported per-vertex attributes are copied. The operation is recorded in Undo/Redo and refreshes Edit Mode markers.
+- This is buffer deduplication, not polygon decimation: triangle count is unchanged. Morph targets are rejected, and custom interleaved attributes are not included. It does not guarantee a smaller result for already-indexed meshes.
