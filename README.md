@@ -17,6 +17,8 @@ RAVION STUDIO is an online-first, mobile-first 3D editor built as a standard HTM
 - Material color, roughness, and metalness controls
 - Ravion JSON project save and load, including geometry type and material settings
 - Scene resource cleanup when replacing a loaded project
+- Undo/redo history (up to 60 scene snapshots), including transform and material edits
+- Keyboard shortcuts: Ctrl/Cmd+Z to undo and Ctrl/Cmd+Y to redo
 - Versioned service-worker cache for updated editor assets
 - Binary GLB export
 - Basic lights and grid controls
