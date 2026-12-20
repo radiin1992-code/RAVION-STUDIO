@@ -145,6 +145,14 @@ function runRavionMeshSelfTests(){
   check('insert_splits_both_triangles',()=>inserted.inserted===true&&inserted.cutSpans===1&&inserted.originalTriangles===2&&inserted.newTriangles===6);
   check('inserted_geometry_is_finite_and_non_degenerate',()=>{const p=fixture.geometry.getAttribute('position');if(!p||p.count!==18)return false;for(let i=0;i<p.count;i++)if(!Number.isFinite(p.getX(i))||!Number.isFinite(p.getY(i))||!Number.isFinite(p.getZ(i)))return false;for(let i=0;i<p.count;i+=3){const a=new THREE.Vector3().fromBufferAttribute(p,i),b=new THREE.Vector3().fromBufferAttribute(p,i+1),c=new THREE.Vector3().fromBufferAttribute(p,i+2);if(b.sub(a).cross(c.sub(a)).lengthSq()<1e-12)return false}return true});
   check('invalid_seed_is_rejected',()=>{try{invokeRavionTool('trace_quad_edge_loop',{name:fixtureName,vertexA:0,vertexB:99});return false}catch(_){return true}});
+  const beforeSubdivide=Math.floor((fixture.geometry.index?.count??fixture.geometry.getAttribute('position').count)/3);
+  const subdivided=invokeRavionTool('subdivide_mesh',{name:fixtureName,levels:1});
+  check('subdivision_multiplies_triangles_by_four',()=>subdivided.trianglesBefore===beforeSubdivide&&subdivided.trianglesAfter===beforeSubdivide*4&&Math.floor((fixture.geometry.index?.count??fixture.geometry.getAttribute('position').count)/3)===beforeSubdivide*4);
+  check('subdivision_output_has_finite_positions',()=>{const p=fixture.geometry.getAttribute('position');for(let i=0;i<p.count;i++)if(!Number.isFinite(p.getX(i))||!Number.isFinite(p.getY(i))||!Number.isFinite(p.getZ(i)))return false;return p.count>0});
+  const beforeDeform=Array.from({length:fixture.geometry.getAttribute('position').count},(_,i)=>fixture.geometry.getAttribute('position').getZ(i));
+  const deformed=invokeRavionTool('deform_mesh',{name:fixtureName,operation:'wave',amount:.25,frequency:.5});
+  check('wave_deformation_changes_geometry',()=>deformed.deformed===true&&beforeDeform.some((z,i)=>Math.abs(z-fixture.geometry.getAttribute('position').getZ(i))>1e-6));
+
  }catch(error){results.push({name:'self_test_setup',passed:false,error:error.message})}
  finally{
   clearLoopCutPreview();
@@ -153,9 +161,8 @@ function runRavionMeshSelfTests(){
  }
  const passed=results.filter(x=>x.passed).length,failed=results.length-passed;
  const report={suite:'RAVION mesh geometry smoke tests',passed,failed,total:results.length,results,notes:'Tests run against the live production tool functions using a temporary two-triangle quad fixture. The fixture is removed and the prior undo history is restored.'};
- const output=$('#meshSelfTestReport');if(output)output.textContent=results.map(x=>(x.passed?'PASS ':'FAIL ')+x.name+(x.error?' — '+x.error:'')).join('\\n')+'\\n'+passed+'/'+results.length+' passed';
- toast('Mesh self-test: '+passed+'/'+results.length+' passed'+(failed?' · '+failed+' failed':''));return report;
-}
+ const output=$('#meshSelfTestReport');if(output)output.textContent=results.map(x=>(x.passed?'PASS ':'FAIL ')+x.name+(x.error?' — '+x.error:'')).join('\n')+'\n'+passed+'/'+results.length+' passed';
+ }
 const ravionAgentToolSpecs=[
 {name:'get_scene_info',description:'Read current RAVION scene objects, transforms and mesh statistics.',inputSchema:{type:'object',properties:{includeHidden:{type:'boolean'}},additionalProperties:false},annotations:{readOnlyHint:true}},
 {name:'create_mesh',description:'Create one supported primitive mesh in the live viewport.',inputSchema:{type:'object',properties:{type:{type:'string',enum:['Box','Sphere','Cylinder','Cone','Capsule','Torus','TorusKnot','Icosahedron','Plane']},name:{type:'string'},position:{type:'array',items:{type:'number'},minItems:3,maxItems:3},scale:{type:'array',items:{type:'number'},minItems:3,maxItems:3},color:{type:'string'}},required:['type'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
