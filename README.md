@@ -345,3 +345,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds the read-only `trace_boundary_loops` tool. It walks boundary edges into ordered closed loops and reports loop index, vertex count, perimeter, and local-space vertex coordinates.
 - Output is bounded to 100 loops and 500 vertices per loop by request limits. Branching boundaries and non-manifold edges are reported or rejected as ambiguous.
 - This traces only open boundary loops. It does not discover interior quad edge loops or perform an Edge Slide/Loop Cut operation.
+
+
+### Agent Edge Slide Tool
+- Adds `edge_slide` for controlled movement of individual unique-position vertices along explicitly specified adjacent mesh edges. Each slide uses source vertex index, adjacent target vertex index, and a factor from -1 to 1.
+- Supports up to 200 slide operations in one undoable action, validates edge adjacency, updates coincident duplicate vertex records, and recomputes normals and bounds.
+- This is a vertex-along-edge slide primitive, not a full connected Blender-style edge-loop slide. It preserves existing vertex attributes by changing only positions, but UV seams and hard-normal duplicates sharing a position move together.
+- Skinned and morph-target meshes are rejected; vertex indices are geometry-buffer indices and should be obtained from the current mesh data, not assumed stable after topology edits.
