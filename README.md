@@ -405,3 +405,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Multi-selected vertices, edges and faces can now be manipulated with Move, Rotate and Scale gizmo modes.
 - The edit transform applies the gizmo's world-space matrix delta to each selected vertex, then converts the result back to mesh-local coordinates. This supports rotation and scaling around the active selection pivot instead of incorrectly treating every gizmo change as translation.
 - Transform controls are available only when an edit selection is active. Geometry bounds and normals are refreshed after edits. Pivot configuration and median/individual origins are not yet implemented.
+
+
+### Edit Transform Pivot
+- Added Median and 3D Cursor pivot modes for selected edit geometry.
+- Median uses the average of selected geometry buffer positions; Cursor uses a world-space 3D cursor position. The Cursor to Selection action places that cursor at the current selection median.
+- Rotation and scale use the chosen pivot because the transform gizmo is positioned there before the world-matrix delta is applied.
+- Individual Origins is not exposed yet: it requires per-island/per-face transform grouping rather than the single shared gizmo used by the current edit transform pipeline.
