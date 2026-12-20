@@ -97,3 +97,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - It supports multiple selected edges when no triangle contains more than one selected edge. Before changing the mesh, it checks for shared-triangle conflicts, degenerate triangles, and selected edges without matching faces; unsafe batches are rejected without applying a partial edit.
 - Adjacent selected edges that meet in the same triangle must be beveled in separate operations. This is a conservative triangle-mesh bevel, not a production bevel modifier; UV seams, material boundaries, non-manifold topology, and bevel segments are not preserved or supported.
 - The completed batch is recorded as one Undo/Redo step.
+
+
+### Adjustable bevel segments
+- Added a Segments control (1–8, default 3) alongside Bevel Width. The chosen value is read when Bevel is applied and the output label updates while sliding.
+- The bevel band is generated as a sequence of evenly spaced cross-section strips with a sine-shaped normal offset profile, producing a smoother rounded-looking transition as segment count increases. Segment count 1 gives a single strip; higher values add geometry subdivisions.
+- This remains a lightweight triangle-mesh approximation. It does not provide Blender's mitering, corner intersections, weighted corner normals, UV preservation, or a full non-destructive bevel modifier.
