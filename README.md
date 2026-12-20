@@ -18,10 +18,12 @@ RAVION STUDIO is an online-first, mobile-first 3D editor built as a standard HTM
 - Ravion JSON project save and load, including geometry type and material settings
 - Scene resource cleanup when replacing a loaded project
 - Undo/redo history (up to 60 scene snapshots), including transform and material edits
+- Vertex Edit Mode: tap visible mesh vertices and move the selected vertex with the transform gizmo
+- Edited vertex positions and geometry indices persist in Ravion JSON projects and undo/redo snapshots
 - Keyboard shortcuts: Ctrl/Cmd+Z to undo and Ctrl/Cmd+Y to redo
 - Versioned service-worker cache for updated editor assets
 - Binary GLB export
 - Basic lights and grid controls
 
 ## Not implemented yet
-This is an evolving first-stage editor, not a Blender replacement. Editable mesh topology, sculpting, UV editing, PBR texture maps, armatures, animation timeline, physics, cloud storage, Roblox-native RBXM/RBXL export, and the ChatGPT-to-app MCP bridge are not implemented yet. Do not treat GLB as a Roblox place/model file; native Roblox export needs a dedicated tested pipeline.
+Vertex editing currently supports selecting and moving individual geometry vertices. Edge-loop selection, face selection, extrusion, inset, merge, and a full topology editing toolkit are not implemented yet. This is an evolving first-stage editor, not a Blender replacement. Editable mesh topology, sculpting, UV editing, PBR texture maps, armatures, animation timeline, physics, cloud storage, Roblox-native RBXM/RBXL export, and the ChatGPT-to-app MCP bridge are not implemented yet. Do not treat GLB as a Roblox place/model file; native Roblox export needs a dedicated tested pipeline.
