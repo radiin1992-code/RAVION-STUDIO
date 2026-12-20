@@ -393,4 +393,4 @@ These operations currently target one selected triangle at a time. They rebuild 
 
 ### Live Mesh Geometry Self-Test
 - The Agent Bridge panel includes a `Run Mesh Self-Test` action. It creates a temporary two-triangle planar quad, exercises the production quad-loop trace, preview and insertion functions, verifies the expected triangle count and finite non-degenerate output, checks invalid seed rejection, then removes the fixture and restores the previous undo history.
-- These are in-app smoke tests of the current production functions, not a full test suite for all geometry operations or a substitute for Android browser testing.
+- The suite also checks one subdivision level (fourfold triangle count and finite output) and a wave deformation that must change vertex positions. These are in-app smoke tests of the current production functions, not a full test suite for all geometry operations or a substitute for Android browser testing.
