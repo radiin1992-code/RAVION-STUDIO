@@ -1,0 +1,10 @@
+{
+  "name": "RAVION STUDIO",
+  "short_name": "Ravion",
+  "description": "Mobile 3D creation workspace",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1017",
+  "theme_color": "#10131b"
+}
