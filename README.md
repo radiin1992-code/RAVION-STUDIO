@@ -174,3 +174,11 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Supports planar XY, planar ZY, planar XZ, normal-based box projection, and spherical projection. U/V scale and offset are applied when generating UV coordinates.
 - UV attributes and mapping settings are serialized into Ravion JSON, restored by project loading and undo/redo, and remain part of the mesh for GLB export.
 - Current limitations: this is a projection-and-inspection editor, not a full interactive UV unwrap/seam/pin/relax workspace. Box projection does not split UV seams per face, and existing geometry operations that rebuild position-only buffers may discard UVs.
+
+
+### Rigging Studio · initial biped rig
+- Adds a generated biped skeleton (Root, Pelvis, Spine, Chest, Neck, Head, shoulders, elbows, hands, hips, knees, feet) sized from the selected mesh bounds.
+- Converts the selected mesh to a Three.js SkinnedMesh, creates four influence skinIndex/skinWeight attributes per vertex using inverse-distance proximity to bone positions, and binds a real Skeleton.
+- Displays a SkeletonHelper overlay, supports selecting bones and rotating them on X/Y/Z axes, and stores rig hierarchy/pose data in project JSON and undo/redo snapshots. Project loading rebuilds the skinning data; GLB export clones SkinnedMeshes with SkeletonUtils to preserve skeleton relationships.
+- Supports removing the rig while keeping the mesh, and duplicating rigged meshes.
+- Limitations: this is a generic auto-biped and approximate proximity weighting, not a humanoid/dragon-specific autorigger, manual weight painting, IK, constraints, retargeting, animation clips, or production deformation cleanup. Arbitrary meshes may deform poorly; test the rig on suitable character geometry.
