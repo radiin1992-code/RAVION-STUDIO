@@ -77,3 +77,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - The transform gizmo moves the combined unique vertex set belonging to the selected edges.
 - Disable Multi-edge to return to single-edge selection.
 - This stage adds multi-edge selection only; loop traversal and applying Bevel to multiple selected edges are not implemented yet. Triangle-mesh edge loops are ambiguous at junctions and need explicit topology rules.
+
+
+### Merge selected vertices
+- In Vertex mode, enable Multi-vertex and select two or more vertex markers.
+- Merge selected moves the selected vertices to their shared centroid and rewires triangle indices to one representative vertex; triangles that become degenerate are removed.
+- The operation rebuilds position/index buffers, recalculates normals and bounds, and is recorded in Undo/Redo and the JSON project format.
+- This implementation rebuilds position geometry; non-position vertex attributes such as UVs, colors, and custom normals are not preserved. It is not a general-purpose topology repair tool.
