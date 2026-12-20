@@ -119,7 +119,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === "/pair/create" || url.pathname === "/pair/exchange") {
     const origin = req.headers.origin;
-    if (origin && origin !== WEB_ORIGIN) return json(res, 403, { error: "Origin not allowed" });
+    if (origin !== WEB_ORIGIN) return json(res, 403, { error: "Origin not allowed" });
     if (req.method === "OPTIONS") {
       if (origin !== WEB_ORIGIN) return json(res, 403, { error: "Origin not allowed" });
       res.writeHead(204, corsForOrigin(req));
