@@ -364,3 +364,22 @@ test("pairing code creation requires the owner token and trusted origin", async 
   });
   assert.equal(badOrigin.status, 403);
 });
+
+
+test("device pairing exchange is rate-limited after repeated invalid codes", async () => {
+  const origin = "https://ravion-studio.onrender.com";
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const response = await fetch(`${baseUrl}/pair/exchange`, {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ code: "AAAAAA" })
+    });
+    assert.equal(response.status, 401);
+  }
+  const limited = await fetch(`${baseUrl}/pair/exchange`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ code: "AAAAAA" })
+  });
+  assert.equal(limited.status, 429);
+});
