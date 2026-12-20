@@ -27,3 +27,11 @@ RAVION STUDIO is an online-first, mobile-first 3D editor built as a standard HTM
 
 ## Not implemented yet
 Vertex editing currently supports selecting and moving individual geometry vertices. Edge-loop selection, face selection, extrusion, inset, merge, and a full topology editing toolkit are not implemented yet. This is an evolving first-stage editor, not a Blender replacement. Editable mesh topology, sculpting, UV editing, PBR texture maps, armatures, animation timeline, physics, cloud storage, Roblox-native RBXM/RBXL export, and the ChatGPT-to-app MCP bridge are not implemented yet. Do not treat GLB as a Roblox place/model file; native Roblox export needs a dedicated tested pipeline.
+
+
+### Edit selection modes
+- Vertex mode: select and move a single mesh vertex.
+- Edge mode: select an edge midpoint and move both endpoint vertices.
+- Face mode: select a triangle centroid and move its three vertices.
+
+Edge and face editing currently operates on the underlying triangle mesh. Face selection is triangle-based; polygon-level face editing, extrusion, inset, bevel, merge, and topology reconstruction are not implemented yet.
