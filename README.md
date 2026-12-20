@@ -323,3 +323,8 @@ These operations currently target one selected triangle at a time. They rebuild 
 ### Solidify Surface Tool
 - Adds `solidify_mesh` for open static triangle surfaces. It builds offset front/back shells and stitches boundary edges into side walls, creating actual thickness. The original mesh is retained but hidden; the new mesh is a separate editable object.
 - Supports thickness, offset, and PBR material settings. Requires an open surface with clean boundary edges; closed meshes are rejected. Skinned meshes, morph targets, interleaved position buffers and non-manifold boundaries are not supported. UVs and custom per-vertex attributes are not transferred in this first version.
+
+
+### Bridge Boundary Loops
+- Adds `bridge_boundary_loops` to connect two closed open-boundary loops on one static mesh with a quad strip (two triangles per segment). The source is retained but hidden; the bridged result is a separate editable mesh.
+- The selected loops must each form a closed manifold boundary and have equal vertex counts. Loop indexes are zero-based in detected traversal order. Skinned meshes, morph targets, interleaved positions, open chains, branching boundaries, and unequal loop sizes are not supported. UVs and custom per-vertex attributes are not transferred in this first version.
