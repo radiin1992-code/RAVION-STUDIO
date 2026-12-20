@@ -371,14 +371,14 @@ test("device pairing exchange is rate-limited after repeated invalid codes", asy
   for (let attempt = 0; attempt < 12; attempt++) {
     const response = await fetch(`${baseUrl}/pair/exchange`, {
       method: "POST",
-      headers: { origin, "content-type": "application/json" },
+      headers: { origin, "x-forwarded-for": "198.51.100.77", "content-type": "application/json" },
       body: JSON.stringify({ code: "AAAAAA" })
     });
     assert.equal(response.status, 401);
   }
   const limited = await fetch(`${baseUrl}/pair/exchange`, {
     method: "POST",
-    headers: { origin, "content-type": "application/json" },
+    headers: { origin, "x-forwarded-for": "198.51.100.77", "content-type": "application/json" },
     body: JSON.stringify({ code: "AAAAAA" })
   });
   assert.equal(limited.status, 429);
