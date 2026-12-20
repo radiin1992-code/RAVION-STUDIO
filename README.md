@@ -103,3 +103,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Added a Segments control (1–8, default 3) alongside Bevel Width. The chosen value is read when Bevel is applied and the output label updates while sliding.
 - The bevel band is generated as a sequence of evenly spaced cross-section strips with a sine-shaped normal offset profile, producing a smoother rounded-looking transition as segment count increases. Segment count 1 gives a single strip; higher values add geometry subdivisions.
 - This remains a lightweight triangle-mesh approximation. It does not provide Blender's mitering, corner intersections, weighted corner normals, UV preservation, or a full non-destructive bevel modifier.
+
+
+### Sculpt mode (initial vertex-brush implementation)
+- Added a dedicated Sculpt toggle and six brushes: Draw, Smooth, Grab, Inflate, Flatten, and Pinch, plus adjustable Radius and Strength controls.
+- Drag directly over the selected mesh to sculpt. Brush falloff is distance-based; mesh normals are recalculated after each pointer update. Smooth uses triangle adjacency, while Grab follows the pointer's world-space movement.
+- Each stroke is recorded as a single Undo/Redo history step and the resulting vertex geometry is included in the existing Ravion JSON and GLB export paths.
+- This is an initial vertex-displacement sculpt system, not a voxel/dyntopo sculpt engine. It does not add topology or subdivide low-resolution meshes; smoothness and detail depend on the mesh's existing vertex density. Brush behavior on highly non-uniform transforms and complex meshes still needs runtime validation.
