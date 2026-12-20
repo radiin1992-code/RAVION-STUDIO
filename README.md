@@ -219,3 +219,11 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Users can save custom camera viewpoints and restore them by selecting their saved-view number. Saved viewpoints are stored in the Ravion JSON project and included in undo/redo snapshots.
 - Current camera position, orbit target and field of view are persisted when saving/loading projects.
 - This is a single perspective camera with reusable view states, not a multi-camera rig, orthographic projection system, camera animation editor or cinematic render pipeline. Mobile viewport interaction and framing still require device testing.
+
+
+### Scene Hierarchy · collections, visibility and selection
+- Adds collection labels to organize meshes into named groups without changing mesh transforms or geometry. Selected meshes can be assigned to a named collection.
+- Adds per-object visibility toggles and transform locks in the hierarchy. Locked meshes are excluded from viewport picking and cannot be attached to the transform gizmo through normal selection.
+- Adds multi-selection checkboxes in the hierarchy and Shift-tap selection in the viewport, plus batch hide/show and delete actions.
+- Collection, visibility and lock metadata are serialized in Ravion JSON and restored during project load and undo/redo.
+- Limitations: collections are organizational labels rather than transform-parenting Groups; multi-selection currently supports batch organization/visibility/deletion, not a shared multi-object transform gizmo. Confirm multi-touch/Shift-key behavior on target devices.
