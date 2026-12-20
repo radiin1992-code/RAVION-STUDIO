@@ -149,7 +149,7 @@ function consumePairingAttempt(req) {
 
 function corsForOrigin(req) {
   const origin = req.headers.origin;
-  return origin === WEB_ORIGIN ? { "access-control-allow-origin": origin, "access-control-allow-methods": "POST, OPTIONS", "access-control-allow-headers": "authorization, content-type", "access-control-max-age": "600", "vary": "Origin" } : {};
+  return origin === WEB_ORIGIN ? { "access-control-allow-origin": origin, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "authorization, content-type", "access-control-max-age": "600", "vary": "Origin" } : {};
 }
 
 async function readJsonBody(req) {
