@@ -389,3 +389,8 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Preview cleanup now removes the overlay from its actual parent mesh, even if the active selection changes. Changing the selected edge or selection mode clears stale preview geometry. Viewport toasts report preview warnings and insertion spans that were skipped.
 
 - Loop Cut viewport selection now passes the exact endpoint buffer indices captured when the edge marker is built, rather than searching the position buffer again by rounded coordinates. This avoids accidentally choosing a different coincident vertex record at UV seams or duplicated triangle corners.
+
+
+### Live Mesh Geometry Self-Test
+- The Agent Bridge panel includes a `Run Mesh Self-Test` action. It creates a temporary two-triangle planar quad, exercises the production quad-loop trace, preview and insertion functions, verifies the expected triangle count and finite non-degenerate output, checks invalid seed rejection, then removes the fixture and restores the previous undo history.
+- These are in-app smoke tests of the current production functions, not a full test suite for all geometry operations or a substitute for Android browser testing.
