@@ -236,6 +236,7 @@ wss.on("connection", ws => {
           });
         }
       }
+      ws.send(JSON.stringify({ type: "tools_registered", count: toolsByName.size }));
       return;
     }
 
