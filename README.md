@@ -271,3 +271,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - The API performs real operations on the existing Three.js scene and records supported edits in the existing Undo/Redo history. It does not execute arbitrary JavaScript and does not expose destructive deletion or project overwrite actions.
 - Important connection limitation: this is a browser-agent tool surface, not a direct ChatGPT session link. ChatGPT currently does not consume WebMCP tools from an Android Chrome tab, and custom remote MCP connections in ChatGPT are restricted by OpenAI's current plan/platform requirements. No AI model, API key, or internal chatbot is included.
 - Compatible browser agents must explicitly support WebMCP and the browser must expose `document.modelContext`. If unavailable, the normal editor remains functional and the bridge panel reports that status.
+
+
+### Multi-part Agent Build Plans
+- Adds `create_mesh_plan`, allowing a compatible browser agent to assemble a named model from 1–80 supported primitive meshes in one validated operation.
+- Each part supports position, Euler rotation, scale, color, roughness and metalness. Inputs are validated before scene changes; duplicate names, unsupported geometry, malformed vectors and invalid material values are rejected.
+- Successful plans are committed as one Undo/Redo history step. This is a procedural multi-part assembly foundation, not sculpted organic topology or automatic high-detail mesh generation.
+- WebMCP registration follows the current Chrome API: `AbortSignal` is passed as the second `registerTool(tool, options)` argument, registration promises are collected with `Promise.allSettled`, and `waitForToolsUntil()` is used when available. Tool execution returns JSON-serializable values directly.
