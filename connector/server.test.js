@@ -1,0 +1,114 @@
+import test, { before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import net from "node:net";
+
+const token = "ravion-test-token-only";
+let child;
+let baseUrl;
+
+async function freePort() {
+  const server = net.createServer();
+  await new Promise((resolve, reject) => server.listen(0, "127.0.0.1", resolve).once("error", reject));
+  const port = server.address().port;
+  await new Promise(resolve => server.close(resolve));
+  return port;
+}
+
+before(async () => {
+  const port = await freePort();
+  baseUrl = `http://127.0.0.1:${port}`;
+  child = spawn(process.execPath, ["server.js"], {
+    cwd: new URL(".", import.meta.url),
+    env: { ...process.env, PORT: String(port), RAVION_CONNECTOR_TOKEN: token },
+    stdio: "ignore"
+  });
+
+  let ready = false;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if (child.exitCode !== null) throw new Error(`Connector exited early with code ${child.exitCode}`);
+    try {
+      const response = await fetch(`${baseUrl}/healthz`);
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.equal(ready, true, "connector should start and expose /healthz");
+});
+
+after(() => {
+  if (child && child.exitCode === null) child.kill("SIGTERM");
+});
+
+test("health endpoint is public and reports an unpaired editor", async () => {
+  const response = await fetch(`${baseUrl}/healthz`);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.editorConnected, false);
+  assert.equal(body.registeredTools, 0);
+});
+
+test("MCP endpoint rejects missing bearer authentication", async () => {
+  const response = await fetch(`${baseUrl}/mcp`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" })
+  });
+  assert.equal(response.status, 401);
+});
+
+test("MCP endpoint accepts initialize with bearer authentication", async () => {
+  const response = await fetch(`${baseUrl}/mcp`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "initialize",
+      params: { protocolVersion: "2025-03-26" }
+    })
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.result.protocolVersion, "2025-03-26");
+  assert.equal(body.result.serverInfo.name, "RAVION STUDIO Plugin");
+});
+
+test("tools/list exposes the status tool before an editor is paired", async () => {
+  const response = await fetch(`${baseUrl}/mcp`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list" })
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.deepEqual(body.result.tools.map(tool => tool.name), ["ravion_editor_status"]);
+});
+
+test("GET is rejected for the stateless Streamable HTTP endpoint", async () => {
+  const response = await fetch(`${baseUrl}/mcp`, {
+    method: "GET",
+    headers: { authorization: `Bearer ${token}` }
+  });
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "POST");
+});
+
+test("invalid JSON receives a client error", async () => {
+  const response = await fetch(`${baseUrl}/mcp`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json"
+    },
+    body: "{not-json"
+  });
+  assert.equal(response.status, 400);
+});
