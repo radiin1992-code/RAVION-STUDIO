@@ -39,3 +39,9 @@ In Render, open the `ravion-studio-connector` web service, choose **Environment*
 
 ## Browser-origin protection
 The WebSocket editor bridge checks the browser `Origin` header against `RAVION_WEB_ORIGIN` (default: `https://ravion-studio.onrender.com`). Browser pages served from other origins are rejected before WebSocket upgrade. Bearer-token authentication remains required after upgrade; origin checks are an additional browser security layer, not a replacement for the token.
+
+
+## Secondary-device pairing
+On a trusted owner device, connect the Agent panel with the owner connector token and choose **Create 2-minute device code**. On the second device, enter that short code and choose **Pair this device**. Pairing codes are single-use, expire after 2 minutes, and exchange attempts are rate-limited (12 attempts per client address per 2-minute window). The second device receives its own signed bearer credential and does not receive the owner token.
+
+Device credentials are HMAC-SHA256 signed using the connector owner secret and expire after 30 days. They are stateless, so they remain valid across connector restarts and deploys. Rotating `RAVION_CONNECTOR_TOKEN` invalidates all previously issued device credentials. Individual device revocation is not yet available; do not share device credentials, and use the owner-token rotation procedure if a device credential is compromised. Pairing codes themselves are held in memory and are invalidated by a connector restart.
