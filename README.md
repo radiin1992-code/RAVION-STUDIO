@@ -258,3 +258,8 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds a 10–80% target reduction control and Reduce Polygons action. It spatially clusters nearby vertices, removes collapsed and duplicate triangles, rebuilds normals and retains supported vertex attributes/material groups.
 - The displayed reduction is the actual triangle-count change, which can differ from the requested target because topology and attribute seams constrain safe merges. This is a fast vertex-clustering approximation, not a curvature-aware edge-collapse/QEM decimator; visible shape changes are possible.
 - Skinned meshes, morph targets and interleaved attributes are deliberately rejected. The operation is destructive but recorded in Undo/Redo. Review the result and keep a project copy before reducing important assets.
+
+
+### Roblox Readiness Inspector
+- Adds Roblox Check to inspect the selected mesh, or all visible scene meshes when nothing is selected. Reports part count, vertices, triangles, material slots, transparent meshes, skinned meshes, meshes without UVs, large meshes and an approximate geometry-buffer memory footprint.
+- Flags are advisory only. Counts and byte estimates are derived from current in-memory Three.js geometry buffers; they are not Roblox import-limit validation, final GLB file size, physics cost, draw-call profiling, or a guarantee of successful Studio import. Verify exports in Roblox Studio before shipping.
