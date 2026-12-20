@@ -263,3 +263,11 @@ These operations currently target one selected triangle at a time. They rebuild 
 ### Roblox Readiness Inspector
 - Adds Roblox Check to inspect the selected mesh, or all visible scene meshes when nothing is selected. Reports part count, vertices, triangles, material slots, transparent meshes, skinned meshes, meshes without UVs, large meshes and an approximate geometry-buffer memory footprint.
 - Flags are advisory only. Counts and byte estimates are derived from current in-memory Three.js geometry buffers; they are not Roblox import-limit validation, final GLB file size, physics cost, draw-call profiling, or a guarantee of successful Studio import. Verify exports in Roblox Studio before shipping.
+
+
+### RAVION Agent Tool API · browser-agent integration foundation
+- Adds a documented, schema-limited JavaScript tool API exposed as `window.ravionAgent`, with scene inspection, primitive creation, object selection, object transforms, basic PBR material edits and camera presets.
+- When the browser exposes the experimental WebMCP `document.modelContext.registerTool` API, the same six tools are registered for compatible in-browser agents. Registration is progressive enhancement and is not required for the editor to run.
+- The API performs real operations on the existing Three.js scene and records supported edits in the existing Undo/Redo history. It does not execute arbitrary JavaScript and does not expose destructive deletion or project overwrite actions.
+- Important connection limitation: this is a browser-agent tool surface, not a direct ChatGPT session link. ChatGPT currently does not consume WebMCP tools from an Android Chrome tab, and custom remote MCP connections in ChatGPT are restricted by OpenAI's current plan/platform requirements. No AI model, API key, or internal chatbot is included.
+- Compatible browser agents must explicitly support WebMCP and the browser must expose `document.modelContext`. If unavailable, the normal editor remains functional and the bridge panel reports that status.
