@@ -35,3 +35,7 @@ The public `/healthz` endpoint exposes only service health, editor connection st
 
 ## Finding the connector token
 In Render, open the `ravion-studio-connector` web service, choose **Environment**, and copy the value of `RAVION_CONNECTOR_TOKEN` into the Agent panel in RAVION. The value is never shown in the public health endpoint or committed to Git. The browser stores it in `sessionStorage` only after successful authentication; use **Clear saved token** to remove it from the current tab.
+
+
+## Browser-origin protection
+The WebSocket editor bridge checks the browser `Origin` header against `RAVION_WEB_ORIGIN` (default: `https://ravion-studio.onrender.com`). Browser pages served from other origins are rejected before WebSocket upgrade. Bearer-token authentication remains required after upgrade; origin checks are an additional browser security layer, not a replacement for the token.
