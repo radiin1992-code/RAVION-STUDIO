@@ -339,3 +339,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 ### Agent Mesh Topology Inspection
 - Adds the read-only `inspect_mesh_topology` tool. It reports unique position vertices, triangle count, unique edges, boundary edges, and non-manifold edges, including a bounded list of edge endpoints and lengths in local coordinates.
 - Edge identity is inferred by rounding local positions to five decimal places. The report is diagnostic only; it does not prove watertightness or identify reliable quad edge loops, and it does not modify the mesh.
+
+
+### Agent Boundary Loop Tracing
+- Adds the read-only `trace_boundary_loops` tool. It walks boundary edges into ordered closed loops and reports loop index, vertex count, perimeter, and local-space vertex coordinates.
+- Output is bounded to 100 loops and 500 vertices per loop by request limits. Branching boundaries and non-manifold edges are reported or rejected as ambiguous.
+- This traces only open boundary loops. It does not discover interior quad edge loops or perform an Edge Slide/Loop Cut operation.
