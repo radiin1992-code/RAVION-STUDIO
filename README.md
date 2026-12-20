@@ -11,11 +11,13 @@ RAVION STUDIO is an online-first, mobile-first 3D editor built as a standard HTM
 ## Implemented foundation
 - Responsive mobile/desktop editor shell
 - Three.js realtime viewport and orbit/pan/zoom
-- Cube, sphere, cylinder, and torus creation
+- Mesh picker with cube, sphere, cylinder, cone, capsule, torus, torus knot, icosahedron, and plane geometry
 - Object selection and move/rotate/scale gizmo
 - Scene hierarchy with selection, rename, duplicate, and delete
 - Material color, roughness, and metalness controls
-- Ravion JSON project save and load (long-press New to open a project)
+- Ravion JSON project save and load, including geometry type and material settings
+- Scene resource cleanup when replacing a loaded project
+- Versioned service-worker cache for updated editor assets
 - Binary GLB export
 - Basic lights and grid controls
 
