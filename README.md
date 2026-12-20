@@ -167,3 +167,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Generates canvas-based Base Color, Roughness, Metallic, and Normal PNG maps and assigns them to the selected Three.js standard material as actual textures. Base Color uses sRGB; data maps use linear/no-color-space handling.
 - Texture PNG data URLs are included in project JSON and history snapshots. Loading a project restores maps asynchronously; GLB export uses the assigned Three.js material maps.
 - These are lightweight procedural noise/detail maps, not a full texture-painting system or scanned materials. Normal maps are subtle noise-based approximations. No UV unwrap/editor or texture painting tools are included yet. Larger maps increase project JSON size and memory use.
+
+
+### UV Editor · initial mapping tools
+- Adds a 2D UV layout preview that draws the selected mesh's actual UV triangles and reports triangle/UV vertex counts.
+- Supports planar XY, planar ZY, planar XZ, normal-based box projection, and spherical projection. U/V scale and offset are applied when generating UV coordinates.
+- UV attributes and mapping settings are serialized into Ravion JSON, restored by project loading and undo/redo, and remain part of the mesh for GLB export.
+- Current limitations: this is a projection-and-inspection editor, not a full interactive UV unwrap/seam/pin/relax workspace. Box projection does not split UV seams per face, and existing geometry operations that rebuild position-only buffers may discard UVs.
