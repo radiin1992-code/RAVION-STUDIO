@@ -59,6 +59,30 @@ test("MCP endpoint rejects missing bearer authentication", async () => {
   assert.equal(response.status, 401);
 });
 
+test("status endpoint requires the connector bearer token", async () => {
+  const denied = await fetch(`${baseUrl}/status`);
+  assert.equal(denied.status, 401);
+  const allowed = await fetch(`${baseUrl}/status`, {
+    headers: { authorization: `Bearer ${token}` }
+  });
+  assert.equal(allowed.status, 200);
+  const body = await allowed.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.editorConnected, false);
+});
+
+test("WebSocket bridge rejects an invalid editor token", async () => {
+  const bridgeUrl = baseUrl.replace(/^http/, "ws") + "/bridge";
+  const socket = new WebSocket(bridgeUrl, { headers: { origin: "https://ravion-studio.onrender.com" } });
+  await new Promise((resolve, reject) => {
+    socket.once("open", resolve);
+    socket.once("error", reject);
+  });
+  const closed = new Promise(resolve => socket.once("close", (code) => resolve(code)));
+  socket.send(JSON.stringify({ type: "auth", token: "wrong-token" }));
+  assert.equal(await closed, 1008);
+});
+
 test("MCP endpoint accepts initialize with bearer authentication", async () => {
   const response = await fetch(`${baseUrl}/mcp`, {
     method: "POST",
