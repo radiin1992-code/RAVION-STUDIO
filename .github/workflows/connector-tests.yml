@@ -5,12 +5,14 @@ on:
     paths:
       - "connector/**"
       - "src/main.js"
+      - "index.html"
       - "sw.js"
       - ".github/workflows/connector-tests.yml"
   pull_request:
     paths:
       - "connector/**"
       - "src/main.js"
+      - "index.html"
       - "sw.js"
       - ".github/workflows/connector-tests.yml"
 
