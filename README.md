@@ -227,3 +227,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds multi-selection checkboxes in the hierarchy and Shift-tap selection in the viewport, plus batch hide/show and delete actions.
 - Collection, visibility and lock metadata are serialized in Ravion JSON and restored during project load and undo/redo.
 - Limitations: collections are organizational labels rather than transform-parenting Groups; multi-selection currently supports batch organization/visibility/deletion, not a shared multi-object transform gizmo. Confirm multi-touch/Shift-key behavior on target devices.
+
+
+### Mesh Modeling · adjustable face operations
+- Extrude selected triangle faces using an adjustable normal offset from 0.01 to 3.00 scene units.
+- Inset selected triangle faces using an adjustable center interpolation amount from 0.05 to 0.85.
+- Both controls support multi-face selection and apply destructive geometry edits recorded in the existing project undo/redo history.
+- The current face editor operates on triangle faces; inset is a triangle-based approximation rather than a full polygon inset with corner-aware topology. The extrude operation creates side triangles for each selected triangle and does not weld adjacent selected-face boundaries into a single region. Inspect results on complex meshes before relying on them for production assets.
