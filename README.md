@@ -252,3 +252,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds Optimize Buffers in Edit Mode. It converts repeated per-corner vertex records into a compact indexed BufferGeometry by matching the complete set of supported vertex-attribute values. This can reduce duplicated vertex storage without intentionally changing triangle positions or attribute seams.
 - Material groups and supported per-vertex attributes are copied. The operation is recorded in Undo/Redo and refreshes Edit Mode markers.
 - This is buffer deduplication, not polygon decimation: triangle count is unchanged. Morph targets are rejected, and custom interleaved attributes are not included. It does not guarantee a smaller result for already-indexed meshes.
+
+
+### Polygon Reduction · vertex-cluster simplification
+- Adds a 10–80% target reduction control and Reduce Polygons action. It spatially clusters nearby vertices, removes collapsed and duplicate triangles, rebuilds normals and retains supported vertex attributes/material groups.
+- The displayed reduction is the actual triangle-count change, which can differ from the requested target because topology and attribute seams constrain safe merges. This is a fast vertex-clustering approximation, not a curvature-aware edge-collapse/QEM decimator; visible shape changes are possible.
+- Skinned meshes, morph targets and interleaved attributes are deliberately rejected. The operation is destructive but recorded in Undo/Redo. Review the result and keep a project copy before reducing important assets.
