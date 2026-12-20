@@ -2,11 +2,18 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import net from "node:net";
+import http from "node:http";
 import WebSocket from "ws";
 
 const token = "ravion-test-token-only";
 let child;
 let baseUrl;
+let registryServer;
+let registryUrl;
+const registrySecret = "ravion-test-registry-secret";
+const registryApiKey = "ravion-test-publishable-key";
+const mockDevices = new Map();
+let nextDeviceId = 1;
 
 async function freePort() {
   const server = net.createServer();
@@ -17,11 +24,54 @@ async function freePort() {
 }
 
 before(async () => {
+  registryServer = http.createServer(async (req, res) => {
+    const send = (status, data) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(data));
+    };
+    if (req.method !== "POST" || req.headers["x-ravion-bridge-key"] !== registrySecret ||
+        req.headers.apikey !== registryApiKey) return send(401, { error: "Unauthorized" });
+    let body;
+    try {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    } catch { return send(400, { error: "Invalid JSON" }); }
+    if (body.action === "register") {
+      const id = `00000000-0000-4000-8000-${String(nextDeviceId++).padStart(12, "0")}`;
+      const device = { id, device_label: body.device_label, created_at: new Date().toISOString(),
+        last_seen_at: new Date().toISOString(), expires_at: body.expires_at, revoked_at: null,
+        nonce_hash: body.nonce_hash };
+      mockDevices.set(id, device);
+      return send(200, { id });
+    }
+    if (body.action === "active") {
+      const device = [...mockDevices.values()].find(item => item.nonce_hash === body.nonce_hash);
+      if (device && !device.revoked_at && Date.parse(device.expires_at) > Date.now()) {
+        device.last_seen_at = new Date().toISOString();
+        return send(200, { active: true });
+      }
+      return send(200, { active: false });
+    }
+    if (body.action === "list") return send(200, { devices: [...mockDevices.values()] });
+    if (body.action === "revoke") {
+      const device = mockDevices.get(body.id);
+      if (!device || device.revoked_at) return send(200, { revoked: false });
+      device.revoked_at = new Date().toISOString();
+      return send(200, { revoked: true });
+    }
+    return send(400, { error: "Unknown action" });
+  });
+  await new Promise(resolve => registryServer.listen(0, "127.0.0.1", resolve));
+  registryUrl = `http://127.0.0.1:${registryServer.address().port}`;
+
   const port = await freePort();
   baseUrl = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, ["server.js"], {
     cwd: new URL(".", import.meta.url),
-    env: { ...process.env, PORT: String(port), RAVION_CONNECTOR_TOKEN: token },
+    env: { ...process.env, PORT: String(port), RAVION_CONNECTOR_TOKEN: token,
+      RAVION_REGISTRY_URL: registryUrl, RAVION_REGISTRY_API_KEY: registryApiKey,
+      RAVION_REGISTRY_SECRET: registrySecret },
     stdio: "ignore"
   });
 
@@ -37,8 +87,9 @@ before(async () => {
   assert.equal(ready, true, "connector should start and expose /healthz");
 });
 
-after(() => {
+after(async () => {
   if (child && child.exitCode === null) child.kill("SIGTERM");
+  if (registryServer) await new Promise(resolve => registryServer.close(resolve));
 });
 
 test("health endpoint is public and reports an unpaired editor", async () => {
@@ -347,6 +398,47 @@ test("owner can create a short-lived pairing code and exchange it once", async (
     body: JSON.stringify({ code: createdBody.code })
   });
   assert.equal(reused.status, 401);
+});
+
+
+test("owner can list devices and revoke a paired device permanently", async () => {
+  const origin = "https://ravion-studio.onrender.com";
+  const created = await fetch(`${baseUrl}/pair/create`, {
+    method: "POST",
+    headers: { origin, authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: "{}"
+  });
+  assert.equal(created.status, 200);
+  const { code } = await created.json();
+
+  const exchanged = await fetch(`${baseUrl}/pair/exchange`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ code, device_label: "Test Android" })
+  });
+  assert.equal(exchanged.status, 200);
+  const { token: deviceToken } = await exchanged.json();
+
+  const listed = await fetch(`${baseUrl}/devices`, {
+    headers: { origin, authorization: `Bearer ${token}` }
+  });
+  assert.equal(listed.status, 200);
+  const listBody = await listed.json();
+  const device = listBody.devices.find(item => item.device_label === "Test Android");
+  assert.ok(device);
+
+  const revoked = await fetch(`${baseUrl}/devices/revoke`, {
+    method: "POST",
+    headers: { origin, authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ id: device.id })
+  });
+  assert.equal(revoked.status, 200);
+  assert.deepEqual(await revoked.json(), { revoked: true });
+
+  const denied = await fetch(`${baseUrl}/status`, {
+    headers: { authorization: `Bearer ${deviceToken}` }
+  });
+  assert.equal(denied.status, 401);
 });
 
 test("pairing code creation requires the owner token and trusted origin", async () => {
