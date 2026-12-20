@@ -27,3 +27,7 @@ All MCP requests and editor pairing require the secret token. Use HTTPS/WSS only
 
 ## Pairing confirmation
 The editor reports a separate tools_registered acknowledgement after the connector validates and stores the tool catalog. The UI shows "Connected" only after this acknowledgement, rather than immediately after WebSocket authentication.
+
+
+## Browser health check
+The public `/healthz` endpoint exposes only service health, editor connection state, and tool count. Browser CORS access is restricted to `RAVION_WEB_ORIGIN` (defaults to `https://ravion-studio.onrender.com`). Set that environment variable if the frontend is hosted on another origin. The editor's Agent panel checks this endpoint when opened and when Check server is pressed.
