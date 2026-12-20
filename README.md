@@ -190,3 +190,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Animation data is included in Ravion JSON project saves and undo/redo snapshots. Scrubbing the frame slider previews the interpolated pose.
 - Keyframes can be replaced at the current frame or deleted with Delete Key. The timeline playhead updates while scrubbing and playback runs.
 - Current limitations: this is an initial single-object timeline with transform and skeletal pose keys; it does not yet support multiple animation tracks, key editing/deletion, IK, constraints, interpolation curves, audio sync, or GLB animation export. Runtime validation on Android and actual imported character rigs is still required.
+
+
+### GLB skeletal and transform animation export
+- GLB export now builds glTF animation clips from each scene object's saved Ravion keyframes and passes those clips to Three.js GLTFExporter.
+- Exports object translation, quaternion rotation and scale tracks; for SkinnedMeshes it also exports local quaternion tracks for rig bones. Track times are converted from frames to seconds using each object's FPS.
+- The export dialog labels the action as GLB + Animations, and the Animation Studio displays a scene-wide animation-library summary.
+- Export skips objects with fewer than two keyframes. Runtime import validation in Blender, glTF viewers and Roblox Studio is still required; exporter compatibility and rig deformation should be checked against real target assets before treating the output as production-ready.
