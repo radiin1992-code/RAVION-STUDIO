@@ -4,6 +4,7 @@ import { WebSocketServer } from "ws";
 
 const PORT = Number(process.env.PORT || 10000);
 const TOKEN = process.env.RAVION_CONNECTOR_TOKEN;
+const WEB_ORIGIN = process.env.RAVION_WEB_ORIGIN || "https://ravion-studio.onrender.com";
 if (!TOKEN) throw new Error("RAVION_CONNECTOR_TOKEN is required");
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -13,12 +14,13 @@ const pending = new Map();
 let editor = null;
 let editorReady = false;
 
-function json(res, status, data) {
+function json(res, status, data, extraHeaders = {}) {
   if (res.headersSent || res.destroyed) return;
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
-    "x-content-type-options": "nosniff"
+    "x-content-type-options": "nosniff",
+    ...extraHeaders
   });
   res.end(JSON.stringify(data));
 }
@@ -73,14 +75,28 @@ function settlePending(callId, payload) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
 
+  if (url.pathname === "/healthz" && req.method === "OPTIONS") {
+    const origin = req.headers.origin;
+    if (origin !== WEB_ORIGIN) return json(res, 403, { error: "Origin not allowed" });
+    res.writeHead(204, {
+      "access-control-allow-origin": origin,
+      "access-control-allow-methods": "GET, OPTIONS",
+      "access-control-max-age": "600",
+      "vary": "Origin"
+    });
+    return res.end();
+  }
+
   if (url.pathname === "/healthz" && req.method === "GET") {
+    const origin = req.headers.origin;
+    const cors = origin === WEB_ORIGIN ? { "access-control-allow-origin": origin, "vary": "Origin" } : {};
     return json(res, 200, {
       ok: true,
       service: "RAVION STUDIO Plugin",
       transport: "streamable-http",
       editorConnected: editorReady,
       registeredTools: toolsByName.size
-    });
+    }, cors);
   }
 
   if (url.pathname === "/status" && req.method === "GET") {
