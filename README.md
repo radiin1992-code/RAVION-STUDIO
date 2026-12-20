@@ -84,3 +84,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Merge selected moves the selected vertices to their shared centroid and rewires triangle indices to one representative vertex; triangles that become degenerate are removed.
 - The operation rebuilds position/index buffers, recalculates normals and bounds, and is recorded in Undo/Redo and the JSON project format.
 - This implementation rebuilds position geometry; non-position vertex attributes such as UVs, colors, and custom normals are not preserved. It is not a general-purpose topology repair tool.
+
+
+### Aligned edge-loop selection
+- In Edge mode, select a starting edge and press Select Loop.
+- The selector follows connected edges through shared geometric endpoints, choosing only a unique, nearly straight continuation (direction dot product at least 0.94). It stops at corners, branches, ties, or ambiguous topology rather than guessing.
+- The resulting chain is selected as a group and can be transformed with the edit gizmo. This is a conservative aligned-edge chain selector, not a full Blender-style quad-loop algorithm; arbitrary triangulated surfaces, curved loops, and non-manifold junctions are not inferred.
