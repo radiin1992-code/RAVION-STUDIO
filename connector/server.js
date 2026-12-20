@@ -9,6 +9,7 @@ if (!TOKEN) throw new Error("RAVION_CONNECTOR_TOKEN is required");
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_TOOLS = 180;
+const MAX_PENDING_CALLS = 64;
 const toolsByName = new Map();
 const pending = new Map();
 let editor = null;
@@ -183,11 +184,23 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, rpcResult(id, toolFailure("RAVION editor is not connected. Open RAVION, choose Agent, and connect the remote plugin.")));
     }
 
+    if (pending.size >= MAX_PENDING_CALLS) {
+      return json(res, 200, rpcResult(id, toolFailure("RAVION connector is busy. Wait for current tool calls to finish and try again.")));
+    }
+
     const callId = crypto.randomUUID();
     const timer = setTimeout(() => {
       settlePending(callId, toolFailure("RAVION editor did not respond within 25 seconds."));
     }, 25000);
     pending.set(callId, { res, id, timer });
+    res.once("close", () => {
+      if (res.writableEnded) return;
+      const item = pending.get(callId);
+      if (item) {
+        clearTimeout(item.timer);
+        pending.delete(callId);
+      }
+    });
     try {
       editor.send(JSON.stringify({ type: "tool_call", id: callId, name, args }));
     } catch (error) {
