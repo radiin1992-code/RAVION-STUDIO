@@ -328,3 +328,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 ### Bridge Boundary Loops
 - Adds `bridge_boundary_loops` to connect two closed open-boundary loops on one static mesh with a quad strip (two triangles per segment). The source is retained but hidden; the bridged result is a separate editable mesh.
 - The selected loops must each form a closed manifold boundary and have equal vertex counts. Loop indexes are zero-based in detected traversal order. Skinned meshes, morph targets, interleaved positions, open chains, branching boundaries, and unequal loop sizes are not supported. UVs and custom per-vertex attributes are not transferred in this first version.
+
+
+### Agent Mesh Subdivision Tool
+- Adds `subdivide_mesh` to the RAVION agent API. It applies one or two levels of the editor's existing triangle-subdivision routine to a named unlocked static mesh and records the edit in Undo/Redo.
+- The operation refines every triangle into four smaller triangles per level and applies boundary-aware smoothing to the generated vertex positions. A 100,000-triangle output safety limit is checked before editing.
+- This is triangle subdivision, not a true quad-based Loop Cut/edge-ring insertion tool. It rebuilds position-only geometry, so UVs, colors, skin data, custom attributes and material groups are not preserved. Skinned and morph-target meshes are rejected.
