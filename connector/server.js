@@ -448,7 +448,7 @@ wss.on("connection", ws => {
     ws.ping();
   }, 30000);
   heartbeat.unref?.();
-  ws.on("message", raw => {
+  ws.on("message", async raw => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
 
