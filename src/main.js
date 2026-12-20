@@ -158,8 +158,8 @@ async function invokeRavionTool(name,args={}){
   const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)),!!args.closed,'centripetal');
   const geometry=new THREE.TubeGeometry(curve,tubular,radius,radial,!!args.closed),pos=geometry.getAttribute('position'),vertices=Array.from(pos.array),indices=Array.from(geometry.index?.array||[]);
   geometry.dispose();
-  const mesh=addMesh('CustomMesh',{name:args.name,vertices,indices,position:args.position||[0,0,0],color:args.color,roughness:args.roughness,metalness:args.metalness,quiet:true});
-  mesh.geometry.computeBoundingBox();recordHistory();updateStatus();return {created:true,name:mesh.name,kind:'tube',vertices:mesh.geometry.getAttribute('position').count,triangles:Math.floor((mesh.geometry.index?.count||0)/3),radius,radialSegments:radial,tubularSegments:tubular,closed:!!args.closed};
+  const mesh=addMesh('CustomMesh',{name:args.name,vertices,indices:indices.length?indices:undefined,position:args.position||[0,0,0],color:args.color,roughness:args.roughness,metalness:args.metalness,quiet:true});
+  mesh.geometry.computeBoundingBox();recordHistory();updateStatus();return {created:true,name:mesh.name,kind:'tube',vertices:mesh.geometry.getAttribute('position').count,triangles:Math.floor((mesh.geometry.index?.count??mesh.geometry.getAttribute('position').count)/3),radius,radialSegments:radial,tubularSegments:tubular,closed:!!args.closed};
  }
  if(name==='create_extruded_profile'){
   const profile=args.profile;
@@ -177,8 +177,8 @@ async function invokeRavionTool(name,args={}){
   const pos=geometry.getAttribute('position'),vertices=Array.from(pos.array),indices=Array.from(geometry.index?.array||[]);
   if(pos.count>3000||indices.length/3>6000){geometry.dispose();throw new Error('Extruded profile exceeds 3000 vertices or 6000 triangles')}
   geometry.dispose();
-  const mesh=addMesh('CustomMesh',{name:args.name,vertices,indices,position:args.position||[0,0,0],rotation:args.rotation,color:args.color,roughness:args.roughness,metalness:args.metalness,quiet:true});
-  mesh.geometry.computeBoundingBox();recordHistory();updateStatus();return {created:true,name:mesh.name,kind:'extruded-profile',vertices:mesh.geometry.getAttribute('position').count,triangles:Math.floor((mesh.geometry.index?.count||0)/3),depth,steps};
+  const mesh=addMesh('CustomMesh',{name:args.name,vertices,indices:indices.length?indices:undefined,position:args.position||[0,0,0],rotation:args.rotation,color:args.color,roughness:args.roughness,metalness:args.metalness,quiet:true});
+  mesh.geometry.computeBoundingBox();recordHistory();updateStatus();return {created:true,name:mesh.name,kind:'extruded-profile',vertices:mesh.geometry.getAttribute('position').count,triangles:Math.floor((mesh.geometry.index?.count??mesh.geometry.getAttribute('position').count)/3),depth,steps};
  }
  if(name==='create_custom_mesh'){
   const v=args.vertices,idx=args.indices,uv=args.uvs;
