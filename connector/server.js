@@ -237,6 +237,10 @@ wss.on("connection", ws => {
   let isAlive = true;
   ws.on("pong", () => { isAlive = true; });
   const heartbeat = setInterval(() => {
+    if (ws.readyState !== 1) {
+      clearInterval(heartbeat);
+      return;
+    }
     if (!isAlive) {
       ws.terminate();
       return;
