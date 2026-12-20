@@ -26,7 +26,7 @@ RAVION STUDIO is an online-first, mobile-first 3D editor built as a standard HTM
 - Basic lights and grid controls
 
 ## Not implemented yet
-Vertex editing currently supports selecting and moving individual geometry vertices. Edge-loop selection, face selection, extrusion, inset, merge, and a full topology editing toolkit are not implemented yet. This is an evolving first-stage editor, not a Blender replacement. Editable mesh topology, sculpting, UV editing, PBR texture maps, armatures, animation timeline, physics, cloud storage, Roblox-native RBXM/RBXL export, and the ChatGPT-to-app MCP bridge are not implemented yet. Do not treat GLB as a Roblox place/model file; native Roblox export needs a dedicated tested pipeline.
+Vertex editing currently supports selecting and moving individual geometry vertices. Edge-loop selection and a full topology editing toolkit are not implemented yet. Triangle face selection, extrusion, inset, and positional vertex welding are available in limited forms described below. This is an evolving first-stage editor, not a Blender replacement. Editable mesh topology, sculpting, UV editing, PBR texture maps, armatures, animation timeline, physics, cloud storage, Roblox-native RBXM/RBXL export, and the ChatGPT-to-app MCP bridge are not implemented yet. Do not treat GLB as a Roblox place/model file; native Roblox export needs a dedicated tested pipeline.
 
 
 ### Edit selection modes
@@ -34,7 +34,7 @@ Vertex editing currently supports selecting and moving individual geometry verti
 - Edge mode: select an edge midpoint and move both endpoint vertices.
 - Face mode: select a triangle centroid and move its three vertices.
 
-Edge and face editing currently operates on the underlying triangle mesh. Face selection is triangle-based; polygon-level face editing, extrusion, inset, bevel, merge, and topology reconstruction are not implemented yet.
+Edge and face editing currently operates on the underlying triangle mesh. Face selection is triangle-based; polygon-level face editing, bevel, and full topology reconstruction are not implemented yet.
 
 
 ### Triangle face operations
@@ -42,7 +42,7 @@ Edge and face editing currently operates on the underlying triangle mesh. Face s
 - Inset: creates a smaller inner triangle and triangulated border inside the selected triangle.
 - Delete Face: removes the selected triangle from the mesh.
 
-These operations currently target one selected triangle at a time. They rebuild a non-indexed triangle mesh; polygon regions, connected-face extrusion, edge-loop operations, and merge/weld are not implemented yet.
+These operations currently target one selected triangle at a time. They rebuild a non-indexed triangle mesh; polygon regions and edge-loop operations are not implemented yet. Positional weld is available as a whole-mesh operation, but arbitrary selected-vertex merge is not.
 
 
 ### Multi-face selection
