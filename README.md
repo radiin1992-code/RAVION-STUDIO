@@ -35,3 +35,11 @@ Vertex editing currently supports selecting and moving individual geometry verti
 - Face mode: select a triangle centroid and move its three vertices.
 
 Edge and face editing currently operates on the underlying triangle mesh. Face selection is triangle-based; polygon-level face editing, extrusion, inset, bevel, merge, and topology reconstruction are not implemented yet.
+
+
+### Triangle face operations
+- Extrude: offsets the selected triangle along its normal and builds three side walls.
+- Inset: creates a smaller inner triangle and triangulated border inside the selected triangle.
+- Delete Face: removes the selected triangle from the mesh.
+
+These operations currently target one selected triangle at a time. They rebuild a non-indexed triangle mesh; polygon regions, connected-face extrusion, edge-loop operations, and merge/weld are not implemented yet.
