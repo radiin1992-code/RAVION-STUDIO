@@ -110,3 +110,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Drag directly over the selected mesh to sculpt. Brush falloff is distance-based; mesh normals are recalculated after each pointer update. Smooth uses triangle adjacency, while Grab follows the pointer's world-space movement.
 - Each stroke is recorded as a single Undo/Redo history step and the resulting vertex geometry is included in the existing Ravion JSON and GLB export paths.
 - This is an initial vertex-displacement sculpt system, not a voxel/dyntopo sculpt engine. It does not add topology or subdivide low-resolution meshes; smoothness and detail depend on the mesh's existing vertex density. Brush behavior on highly non-uniform transforms and complex meshes still needs runtime validation.
+
+
+### Loop-style mesh subdivision (first implementation)
+- In Edit mode, select a mesh and press Subdivide. One level converts each valid triangle into four triangles and applies Loop-style vertex and edge-point smoothing.
+- Boundary vertices use a boundary smoothing rule; interior edge points use the two adjacent triangle vertices when available. Non-manifold edges fall back to midpoint placement.
+- The operation is one Undo/Redo step and the resulting position/index geometry is included in Ravion JSON projects and GLB export. Repeated presses add further levels, with a 100,000-triangle safety cap.
+- This implementation rebuilds a position-only triangle mesh and welds coincident positions within 0.00001 units to infer shared topology. UV seams, material groups, custom normals, colors, skin weights, and disconnected-but-coincident shells are not preserved. It is not a full production subdivision-surface modifier; inspect results on complex or non-manifold meshes.
