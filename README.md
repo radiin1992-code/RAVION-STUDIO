@@ -197,3 +197,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Exports object translation, quaternion rotation and scale tracks; for SkinnedMeshes it also exports local quaternion tracks for rig bones. Track times are converted from frames to seconds using each object's FPS.
 - The export dialog labels the action as GLB + Animations, and the Animation Studio displays a scene-wide animation-library summary.
 - Export skips objects with fewer than two keyframes. Runtime import validation in Blender, glTF viewers and Roblox Studio is still required; exporter compatibility and rig deformation should be checked against real target assets before treating the output as production-ready.
+
+
+### Texture Studio · imported PBR maps
+- Expands procedural map generation to five channels: Base Color, Roughness, Metallic, Normal and Height/Bump.
+- Adds per-channel image import for PNG, JPEG and WebP (8 MB maximum), an active-map preview, individual PNG export, and independent U/V texture repeat controls.
+- Imported image data is stored as data URLs in the object's existing texture metadata so Ravion JSON save/load and GLB material export can retain supported maps. Texture repeat values are also restored with map data.
+- Height images use Three.js bumpMap with a conservative bumpScale; this is not a true displacement or tessellation system. The generated maps remain procedural approximations, and target-app import/runtime testing is still required.
