@@ -204,3 +204,11 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds per-channel image import for PNG, JPEG and WebP (8 MB maximum), an active-map preview, individual PNG export, and independent U/V texture repeat controls.
 - Imported image data is stored as data URLs in the object's existing texture metadata so Ravion JSON save/load and GLB material export can retain supported maps. Texture repeat values are also restored with map data.
 - Height images use Three.js bumpMap with a conservative bumpScale; this is not a true displacement or tessellation system. The generated maps remain procedural approximations, and target-app import/runtime testing is still required.
+
+
+### Lighting & Render Studio · realtime controls
+- Adds adjustable exposure, ambient/key/fill light intensity, ACES Filmic/Neutral/Linear tone mapping, background color, camera field of view, shadow toggle, floor visibility and grid visibility.
+- Enables the renderer shadow map and configures the main directional light to cast shadows. Meshes already marked to cast and receive shadows now use the realtime shadow pipeline.
+- Adds viewport PNG capture through the WebGL canvas. The current output is a screenshot of the realtime viewport, not a path-traced/offline render.
+- Render settings are included in Ravion JSON project data and restored when loading projects or using undo/redo.
+- Limitations: no HDRI/environment-map browser, no offline/path-tracing renderer, no multi-camera system, no light-object hierarchy/editor, and no render queue. Shadow quality and performance vary by mobile GPU; validate on target Android devices.
