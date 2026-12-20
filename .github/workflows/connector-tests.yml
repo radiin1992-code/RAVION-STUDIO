@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - "connector/**"
+      - "src/main.js"
+      - "sw.js"
       - ".github/workflows/connector-tests.yml"
   pull_request:
     paths:
@@ -23,6 +25,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check browser editor JavaScript syntax
+        run: node --input-type=module --check < ../src/main.js
+      - name: Check service worker JavaScript syntax
+        run: node --check ../sw.js
       - name: Install dependencies
         run: npm install
       - name: Run connector integration tests
