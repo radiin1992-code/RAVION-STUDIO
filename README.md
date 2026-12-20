@@ -160,3 +160,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds material presets for Plastic, Metal, Gold, Rubber, Glass, and Emissive/Glow, plus editable emissive color/intensity and opacity controls.
 - Material state (base color, roughness, metalness, emissive color/intensity, opacity) is included in project JSON and Undo/Redo snapshots, and is passed through the GLB exporter via Three.js standard material support.
 - Opacity below 1 enables standard alpha transparency and disables depth writing for the selected material. Glass appearance still depends on scene lighting and environment; this does not create physical refraction or a transmission shader. Emissive materials do not illuminate other objects without additional lighting/rendering support.
+
+
+### Texture Studio · procedural PBR maps
+- Adds a texture resolution selector (64, 128, 256), **Generate 4 Texture Maps**, and **Clear Texture Maps** controls.
+- Generates canvas-based Base Color, Roughness, Metallic, and Normal PNG maps and assigns them to the selected Three.js standard material as actual textures. Base Color uses sRGB; data maps use linear/no-color-space handling.
+- Texture PNG data URLs are included in project JSON and history snapshots. Loading a project restores maps asynchronously; GLB export uses the assigned Three.js material maps.
+- These are lightweight procedural noise/detail maps, not a full texture-painting system or scanned materials. Normal maps are subtle noise-based approximations. No UV unwrap/editor or texture painting tools are included yet. Larger maps increase project JSON size and memory use.
