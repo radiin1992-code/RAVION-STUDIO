@@ -26,7 +26,7 @@ RAVION STUDIO is an online-first, mobile-first 3D editor built as a standard HTM
 - Basic lights and grid controls
 
 ## Not implemented yet
-Vertex editing currently supports selecting and moving individual geometry vertices. Edge-loop selection and a full topology editing toolkit are not implemented yet. Triangle face selection, extrusion, inset, and positional vertex welding are available in limited forms described below. This is an evolving first-stage editor, not a Blender replacement. Editable mesh topology, sculpting, UV editing, PBR texture maps, armatures, animation timeline, physics, cloud storage, Roblox-native RBXM/RBXL export, and the ChatGPT-to-app MCP bridge are not implemented yet. Do not treat GLB as a Roblox place/model file; native Roblox export needs a dedicated tested pipeline.
+Vertex editing currently supports selecting and moving individual geometry vertices. A conservative aligned-edge-chain selector and a growing set of triangle-topology tools are available; full quad-aware edge loops and a complete topology toolkit are not implemented yet. Triangle face selection, extrusion, inset, and positional vertex welding are available in limited forms described below. This is an evolving first-stage editor, not a Blender replacement. Limited triangle topology tools, a first-generation vertex-brush Sculpt mode, and Loop-style triangle subdivision are implemented. UV editing, PBR texture maps, armatures, animation timeline, physics, cloud storage, Roblox-native RBXM/RBXL export, and the ChatGPT-to-app MCP bridge are not implemented yet. Do not treat GLB as a Roblox place/model file; native Roblox export needs a dedicated tested pipeline.
 
 
 ### Edit selection modes
@@ -69,14 +69,14 @@ These operations currently target one selected triangle at a time. They rebuild 
 - The selected-edge bevel now has a width control from 0.05 to 0.35 (default 0.14).
 - The strip offset is scaled from the selected edge length and capped to reduce extreme distortion on long edges.
 - Width is an operation-time setting; changing the slider does not alter the mesh until Bevel is pressed.
-- Multi-edge bevel, bevel segments, and robust non-manifold handling remain future work.
+- Multi-edge bevel and adjustable bevel segments are available in a guarded triangle-mesh implementation; robust non-manifold handling remains future work.
 
 
 ### Multi-edge selection
 - In Edge mode, enable Multi-edge to select or deselect several edge markers.
 - The transform gizmo moves the combined unique vertex set belonging to the selected edges.
 - Disable Multi-edge to return to single-edge selection.
-- This stage adds multi-edge selection only; loop traversal and applying Bevel to multiple selected edges are not implemented yet. Triangle-mesh edge loops are ambiguous at junctions and need explicit topology rules.
+- Multi-edge selection can be combined with the conservative aligned-edge chain selector and guarded multi-edge Bevel. Triangle-mesh edge loops remain ambiguous at junctions and need explicit topology rules.
 
 
 ### Merge selected vertices
