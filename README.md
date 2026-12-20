@@ -70,3 +70,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - The strip offset is scaled from the selected edge length and capped to reduce extreme distortion on long edges.
 - Width is an operation-time setting; changing the slider does not alter the mesh until Bevel is pressed.
 - Multi-edge bevel, bevel segments, and robust non-manifold handling remain future work.
+
+
+### Multi-edge selection
+- In Edge mode, enable Multi-edge to select or deselect several edge markers.
+- The transform gizmo moves the combined unique vertex set belonging to the selected edges.
+- Disable Multi-edge to return to single-edge selection.
+- This stage adds multi-edge selection only; loop traversal and applying Bevel to multiple selected edges are not implemented yet. Triangle-mesh edge loops are ambiguous at junctions and need explicit topology rules.
