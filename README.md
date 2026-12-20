@@ -234,3 +234,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Inset selected triangle faces using an adjustable center interpolation amount from 0.05 to 0.85.
 - Both controls support multi-face selection and apply destructive geometry edits recorded in the existing project undo/redo history.
 - The current face editor operates on triangle faces; inset is a triangle-based approximation rather than a full polygon inset with corner-aware topology. The extrude operation creates side triangles for each selected triangle and does not weld adjacent selected-face boundaries into a single region. Inspect results on complex meshes before relying on them for production assets.
+
+
+### Mesh Topology · diagnostic inspection
+- Adds an Analyze Mesh action in Edit Mode. It reports vertex and triangle counts, open boundary edges, non-manifold edges (used by more than two triangles), degenerate triangles, duplicate triangles, isolated vertices and invalid position/index references.
+- The report is read-only: it does not alter mesh geometry, UVs, materials, rigging, animation or project history.
+- Topology is evaluated from triangle data and positions rounded to five decimal places. This is a practical diagnostic, not a complete manifold/watertightness proof; normals, self-intersections, shell orientation and material boundaries are not validated.
