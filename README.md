@@ -56,3 +56,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Weld scans the active mesh for vertices at the same position (0.0001 unit tolerance), creates one shared indexed vertex for each coincident position, and rebuilds vertex normals.
 - The operation is recorded in Undo/Redo and the indexed geometry is retained in Ravion JSON projects and GLB export.
 - This is positional welding across the entire mesh, not a distance-based merge of an arbitrary hand-picked vertex selection. Because vertices at matching positions are unified, hard-edge shading can become smoother after welding. UV seams and per-corner attributes are not preserved by this first implementation.
+
+
+### Selected-edge bevel (first implementation)
+- In Edit > Edge mode, select one edge midpoint and use Bevel.
+- The operation finds triangles sharing the selected edge, clips each adjacent triangle inward by a small proportional width, and constructs a narrow raised bevel strip with connecting triangles.
+- It rebuilds the mesh, recomputes normals and bounds, and records the result in Undo/Redo and project geometry data.
+- This is a limited triangle-mesh edge bevel, not a configurable Blender-style bevel modifier: width/segments are fixed, complex non-manifold topology and per-corner UV/material data are not handled, and the result should be visually checked on each mesh.
