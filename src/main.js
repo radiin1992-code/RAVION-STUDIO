@@ -572,6 +572,33 @@ function setupRavionAgentBridge(){
  function scheduleReconnect(){if(!shouldReconnect||reconnectTimer||document.visibilityState==='hidden')return;const delay=Math.min(30000,1000*Math.pow(2,Math.min(reconnectAttempt,5)));reconnectAttempt++;remoteStatus.textContent='Connection lost · retrying in '+Math.ceil(delay/1000)+'s';reconnectTimer=setTimeout(()=>{reconnectTimer=null;openRemoteConnection();},delay);}
  function openRemoteConnection(){if(!shouldReconnect||remoteSocket?.readyState===WebSocket.OPEN||remoteSocket?.readyState===WebSocket.CONNECTING)return;const endpoint=urlInput?.value.trim(),token=activeToken||sessionStorage.getItem('ravionConnectorToken');if(!endpoint||!endpoint.startsWith('wss://')||!token){shouldReconnect=false;remoteStatus.textContent='Reconnect stopped · check connector URL and token';return;}try{const socket=new WebSocket(endpoint);remoteSocket=socket;remoteStatus.textContent='Connecting…';socket.addEventListener('open',()=>{if(remoteSocket===socket&&shouldReconnect)socket.send(JSON.stringify({type:'auth',token}));});socket.addEventListener('message',event=>{if(remoteSocket!==socket)return;let msg;try{msg=JSON.parse(event.data)}catch{return;}if(msg.type==='connected'){activeToken=token;sessionStorage.setItem('ravionConnectorToken',token);sessionStorage.setItem('ravionAutoReconnect','1');reconnectAttempt=0;remoteSendTools(socket);remoteStatus.textContent='Authenticated · registering editor tools…';}else if(msg.type==='tools_registered'){remoteStatus.textContent='Connected · '+msg.count+' tools registered on connector';}else if(msg.type==='tool_call'){try{const result=invokeRavionTool(msg.name,msg.args||{});if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'tool_result',id:msg.id,result}));}catch(error){if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'tool_result',id:msg.id,error:String(error?.message||error)}));}}});socket.addEventListener('close',event=>{if(remoteSocket!==socket)return;remoteSocket=null;if(event.code===1008){shouldReconnect=false;remoteStatus.textContent='Authentication rejected · check the connector token';return;}if(shouldReconnect){remoteStatus.textContent='Disconnected · restoring connection…';scheduleReconnect();}else remoteStatus.textContent='Disconnected';});socket.addEventListener('error',()=>{if(remoteSocket===socket)remoteStatus.textContent='Connection interrupted · waiting for socket close';});}catch(error){remoteStatus.textContent=String(error?.message||error);scheduleReconnect();}}
  function connectRemote(){const endpoint=urlInput?.value.trim(),token=tokenInput?.value.trim();if(!endpoint||!endpoint.startsWith('wss://')){remoteStatus.textContent='Use a secure wss:// connector URL';return;}if(!token){remoteStatus.textContent='Enter the connector token';return;}shouldReconnect=true;activeToken=token;reconnectAttempt=0;clearTimeout(reconnectTimer);reconnectTimer=null;const previous=remoteSocket;remoteSocket=null;previous?.close();openRemoteConnection();}
+ async function createDevicePairingCode(){
+  const ownerToken=activeToken||tokenInput?.value.trim();
+  if(!ownerToken){remoteStatus.textContent='Connect this owner device with its connector token first';return;}
+  try{
+   const endpoint=new URL(urlInput?.value.trim()||'wss://ravion-studio-connector.onrender.com/bridge');endpoint.protocol='https:';endpoint.pathname='/pair/create';endpoint.search='';endpoint.hash='';
+   const response=await fetch(endpoint.toString(),{method:'POST',mode:'cors',cache:'no-store',headers:{authorization:'Bearer '+ownerToken,'content-type':'application/json'},body:'{}'});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not create pairing code');
+   const display=$('#ravionPairCodeDisplay');if(display){display.hidden=false;display.textContent=data.code+' · expires in 2 minutes';}
+   remoteStatus.textContent='Temporary device code created · share it only with your new device';
+  }catch(error){remoteStatus.textContent='Pairing code failed · '+String(error?.message||error);}
+ }
+ async function exchangeDevicePairingCode(){
+  const input=$('#ravionDeviceCode'),code=input?.value.trim().toUpperCase()||'';
+  if(!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){remoteStatus.textContent='Enter the 6-character pairing code';return;}
+  try{
+   const endpoint=new URL(urlInput?.value.trim()||'wss://ravion-studio-connector.onrender.com/bridge');endpoint.protocol='https:';endpoint.pathname='/pair/exchange';endpoint.search='';endpoint.hash='';
+   const response=await fetch(endpoint.toString(),{method:'POST',mode:'cors',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({code})});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||'Pairing code rejected');
+   if(tokenInput){tokenInput.value=data.token;tokenInput.type='password';}
+   if(input)input.value='';
+   const display=$('#ravionPairCodeDisplay');if(display){display.hidden=true;display.textContent='';}
+   remoteStatus.textContent='Device approved · connecting securely…';
+   connectRemote();
+  }catch(error){remoteStatus.textContent='Device pairing failed · '+String(error?.message||error);}
+ }
+ $('#ravionCreateDeviceCode')?.addEventListener('click',createDevicePairingCode);
+ $('#ravionPairWithCode')?.addEventListener('click',exchangeDevicePairingCode);
  function disconnectRemote(){shouldReconnect=false;sessionStorage.removeItem('ravionAutoReconnect');clearTimeout(reconnectTimer);reconnectTimer=null;const socket=remoteSocket;remoteSocket=null;socket?.close(1000,'Manual disconnect');remoteStatus.textContent='Disconnected';}
  $('#ravionBridgeConnect')?.addEventListener('click',connectRemote);$('#ravionBridgeDisconnect')?.addEventListener('click',disconnectRemote);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&shouldReconnect&&!remoteSocket)scheduleReconnect();});
