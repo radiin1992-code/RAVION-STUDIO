@@ -301,3 +301,60 @@ test("client disconnect cancels its pending editor request", async () => {
     assert.equal(statusBody.result.structuredContent.connected, true);
   } finally { editorSocket.close(); }
 });
+
+
+test("owner can create a short-lived pairing code and exchange it once", async () => {
+  const origin = "https://ravion-studio.onrender.com";
+  const created = await fetch(`${baseUrl}/pair/create`, {
+    method: "POST",
+    headers: {
+      origin,
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json"
+    },
+    body: "{}"
+  });
+  assert.equal(created.status, 200);
+  assert.equal(created.headers.get("access-control-allow-origin"), origin);
+  const createdBody = await created.json();
+  assert.match(createdBody.code, /^[A-HJ-NP-Z2-9]{6}$/);
+  assert.equal(createdBody.expiresInSeconds, 120);
+
+  const exchanged = await fetch(`${baseUrl}/pair/exchange`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ code: createdBody.code.toLowerCase() })
+  });
+  assert.equal(exchanged.status, 200);
+  const exchangedBody = await exchanged.json();
+  assert.equal(typeof exchangedBody.token, "string");
+  assert.ok(exchangedBody.token.length >= 40);
+
+  const status = await fetch(`${baseUrl}/status`, {
+    headers: { authorization: `Bearer ${exchangedBody.token}` }
+  });
+  assert.equal(status.status, 200);
+
+  const reused = await fetch(`${baseUrl}/pair/exchange`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ code: createdBody.code })
+  });
+  assert.equal(reused.status, 401);
+});
+
+test("pairing code creation requires the owner token and trusted origin", async () => {
+  const noToken = await fetch(`${baseUrl}/pair/create`, {
+    method: "POST",
+    headers: { origin: "https://ravion-studio.onrender.com", "content-type": "application/json" },
+    body: "{}"
+  });
+  assert.equal(noToken.status, 401);
+
+  const badOrigin = await fetch(`${baseUrl}/pair/create`, {
+    method: "POST",
+    headers: { origin: "https://untrusted.example", authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: "{}"
+  });
+  assert.equal(badOrigin.status, 403);
+});
