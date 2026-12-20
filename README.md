@@ -358,3 +358,5 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds the read-only `trace_quad_edge_loop` tool. Supply a mesh name and two vertex-buffer indices that form a seed edge. The tool attempts to infer quads from adjacent nearly coplanar triangle pairs, then follows opposite edges across neighboring inferred quads.
 - Returns ordered candidate edge segments, local-space endpoints, inferred quad count, and per-direction stop reasons. Output is bounded to 500 edges.
 - This is best-effort inference, not a full polygon/quad topology system. Curved triangulated surfaces, poles, n-gons, and irregular topology may stop or branch. It does not modify geometry or perform Loop Cut.
+
+- Edge-loop trace results now include `bufferIndices` alongside canonical vertex IDs. Pass these position-buffer indices to `edge_slide`; canonical IDs are for topology reporting only.
