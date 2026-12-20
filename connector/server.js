@@ -241,22 +241,35 @@ const server = http.createServer(async (req, res) => {
       pairingCodes.delete(code);
       return json(res, 401, { error: "Pairing code is invalid or expired" }, corsForOrigin(req));
     }
-    pairingCodes.delete(code);
+    if (pairing.consuming) {
+      return json(res, 409, { error: "Pairing code is already being used" }, corsForOrigin(req));
+    }
+    pairing.consuming = true;
     const nonce = crypto.randomBytes(16).toString("base64url");
     const expiresAt = Date.now() + DEVICE_TOKEN_TTL_MS;
-    let deviceToken;
-    if (registryEnabled) {
-      const registered = await registryRequest("register", {
-        nonce_hash: nonceHash(nonce),
-        device_label: typeof body.device_label === "string" ? body.device_label.slice(0, 80) : "RAVION browser device",
-        expires_at: new Date(expiresAt).toISOString()
-      });
-      if (typeof registered.id !== "string") return json(res, 503, { error: "Could not register this device" }, corsForOrigin(req));
-      deviceToken = createDeviceToken(registered.id, nonce, expiresAt);
-    } else {
-      deviceToken = createDeviceToken(null, nonce, expiresAt);
+    try {
+      let deviceToken;
+      if (registryEnabled) {
+        const registered = await registryRequest("register", {
+          nonce_hash: nonceHash(nonce),
+          device_label: typeof body.device_label === "string" ? body.device_label.slice(0, 80) : "RAVION browser device",
+          expires_at: new Date(expiresAt).toISOString()
+        });
+        if (typeof registered.id !== "string") {
+          pairing.consuming = false;
+          return json(res, 503, { error: "Could not register this device" }, corsForOrigin(req));
+        }
+        deviceToken = createDeviceToken(registered.id, nonce, expiresAt);
+      } else {
+        deviceToken = createDeviceToken(null, nonce, expiresAt);
+      }
+      pairingCodes.delete(code);
+      return json(res, 200, { token: deviceToken, expiresInSeconds: DEVICE_TOKEN_TTL_MS / 1000 }, corsForOrigin(req));
+    } catch (error) {
+      pairing.consuming = false;
+      console.error("Device registration failed:", error?.message || error);
+      return json(res, 503, { error: "Device registry is temporarily unavailable; the pairing code can be retried" }, corsForOrigin(req));
     }
-    return json(res, 200, { token: deviceToken, expiresInSeconds: DEVICE_TOKEN_TTL_MS / 1000 }, corsForOrigin(req));
   }
 
   if (url.pathname === "/devices" && (req.method === "GET" || req.method === "OPTIONS")) {
