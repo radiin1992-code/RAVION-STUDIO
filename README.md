@@ -399,3 +399,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 ### Edit Mode Multi-Selection Feedback
 - Vertex, edge and face markers now use per-marker colors. Selected elements are highlighted in white while unselected markers retain their mode color.
 - Selection colors update immediately when tapping markers, toggling multi-selection, and clearing the current selection. The existing selection sets remain the source of truth; this is visual feedback only and does not change mesh topology or selection semantics.
+
+
+### Edit Mode Transform Controls
+- Multi-selected vertices, edges and faces can now be manipulated with Move, Rotate and Scale gizmo modes.
+- The edit transform applies the gizmo's world-space matrix delta to each selected vertex, then converts the result back to mesh-local coordinates. This supports rotation and scaling around the active selection pivot instead of incorrectly treating every gizmo change as translation.
+- Transform controls are available only when an edit selection is active. Geometry bounds and normals are refreshed after edits. Pivot configuration and median/individual origins are not yet implemented.
