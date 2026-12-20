@@ -63,3 +63,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - The operation finds triangles sharing the selected edge, clips each adjacent triangle inward by a small proportional width, and constructs a narrow raised bevel strip with connecting triangles.
 - It rebuilds the mesh, recomputes normals and bounds, and records the result in Undo/Redo and project geometry data.
 - This is a limited triangle-mesh edge bevel, not a configurable Blender-style bevel modifier: width/segments are fixed, complex non-manifold topology and per-corner UV/material data are not handled, and the result should be visually checked on each mesh.
+
+
+### Adjustable bevel width
+- The selected-edge bevel now has a width control from 0.05 to 0.35 (default 0.14).
+- The strip offset is scaled from the selected edge length and capped to reduce extreme distortion on long edges.
+- Width is an operation-time setting; changing the slider does not alter the mesh until Bevel is pressed.
+- Multi-edge bevel, bevel segments, and robust non-manifold handling remain future work.
