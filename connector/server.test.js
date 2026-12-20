@@ -328,12 +328,18 @@ test("owner can create a short-lived pairing code and exchange it once", async (
   assert.equal(exchanged.status, 200);
   const exchangedBody = await exchanged.json();
   assert.equal(typeof exchangedBody.token, "string");
-  assert.ok(exchangedBody.token.length >= 40);
+  assert.match(exchangedBody.token, /^rav1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/);
 
   const status = await fetch(`${baseUrl}/status`, {
     headers: { authorization: `Bearer ${exchangedBody.token}` }
   });
   assert.equal(status.status, 200);
+
+  const tamperedToken = exchangedBody.token.slice(0, -1) + (exchangedBody.token.endsWith("A") ? "B" : "A");
+  const tampered = await fetch(`${baseUrl}/status`, {
+    headers: { authorization: `Bearer ${tamperedToken}` }
+  });
+  assert.equal(tampered.status, 401);
 
   const reused = await fetch(`${baseUrl}/pair/exchange`, {
     method: "POST",
