@@ -188,4 +188,5 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds a frame timeline with FPS/duration settings, keyframe capture, Play/Pause and Stop controls, and a canvas track showing keyframe markers.
 - A keyframe stores object position, quaternion rotation, scale, and (for SkinnedMeshes) every bone's local quaternion. Playback interpolates object transforms and bone rotations between surrounding keys.
 - Animation data is included in Ravion JSON project saves and undo/redo snapshots. Scrubbing the frame slider previews the interpolated pose.
+- Keyframes can be replaced at the current frame or deleted with Delete Key. The timeline playhead updates while scrubbing and playback runs.
 - Current limitations: this is an initial single-object timeline with transform and skeletal pose keys; it does not yet support multiple animation tracks, key editing/deletion, IK, constraints, interpolation curves, audio sync, or GLB animation export. Runtime validation on Android and actual imported character rigs is still required.
