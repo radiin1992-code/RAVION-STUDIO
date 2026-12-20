@@ -385,3 +385,5 @@ These operations currently target one selected triangle at a time. They rebuild 
 ### Viewport Loop Cut Controls
 - In Edit Mode, switch to Edge selection and tap exactly one edge marker. Use `Loop Cut Preview` to draw the inferred cut path in cyan directly on the selected mesh. Use `Insert Loop Cut` to apply the existing experimental insertion tool after a confirmation prompt. `Clear Preview` removes the overlay.
 - The viewport controls reuse the same Agent tool operations and limitations. A preview is not guaranteed to be insertable; inspect the returned result and save a project copy before destructive insertion.
+
+- Preview cleanup now removes the overlay from its actual parent mesh, even if the active selection changes. Changing the selected edge or selection mode clears stale preview geometry. Viewport toasts report preview warnings and insertion spans that were skipped.
