@@ -387,3 +387,5 @@ These operations currently target one selected triangle at a time. They rebuild 
 - The viewport controls reuse the same Agent tool operations and limitations. A preview is not guaranteed to be insertable; inspect the returned result and save a project copy before destructive insertion.
 
 - Preview cleanup now removes the overlay from its actual parent mesh, even if the active selection changes. Changing the selected edge or selection mode clears stale preview geometry. Viewport toasts report preview warnings and insertion spans that were skipped.
+
+- Loop Cut viewport selection now passes the exact endpoint buffer indices captured when the edge marker is built, rather than searching the position buffer again by rounded coordinates. This avoids accidentally choosing a different coincident vertex record at UV seams or duplicated triangle corners.
