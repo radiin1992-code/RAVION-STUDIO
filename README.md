@@ -240,3 +240,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds an Analyze Mesh action in Edit Mode. It reports vertex and triangle counts, open boundary edges, non-manifold edges (used by more than two triangles), degenerate triangles, duplicate triangles, isolated vertices and invalid position/index references.
 - The report is read-only: it does not alter mesh geometry, UVs, materials, rigging, animation or project history.
 - Topology is evaluated from triangle data and positions rounded to five decimal places. This is a practical diagnostic, not a complete manifold/watertightness proof; normals, self-intersections, shell orientation and material boundaries are not validated.
+
+
+### Mesh Repair Studio
+- Adds separate Remove Duplicates and Remove Degenerate actions. They rebuild triangle buffers while retaining supported per-vertex attributes (including UVs, colors, normals and skin attributes) and restore material groups in triangle order.
+- Repairs are destructive geometry edits but are recorded in Undo/Redo history. Invalid triangles with bad indices or non-finite positions are also discarded during either repair pass.
+- This is triangle-buffer cleanup, not a complete mesh-healing system. It does not close boundary holes, resolve self-intersections, orient shells, merge disconnected components, or guarantee watertight output. Custom interleaved attributes and morph targets are not preserved by this pass.
