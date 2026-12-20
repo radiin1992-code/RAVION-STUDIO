@@ -234,6 +234,17 @@ server.on("upgrade", (req, socket, head) => {
 
 wss.on("connection", ws => {
   let authenticated = false;
+  let isAlive = true;
+  ws.on("pong", () => { isAlive = true; });
+  const heartbeat = setInterval(() => {
+    if (!isAlive) {
+      ws.terminate();
+      return;
+    }
+    isAlive = false;
+    ws.ping();
+  }, 30000);
+  heartbeat.unref?.();
   ws.on("message", raw => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
@@ -289,6 +300,7 @@ wss.on("connection", ws => {
   });
 
   ws.on("close", () => {
+    clearInterval(heartbeat);
     if (editor === ws) {
       editor = null;
       editorReady = false;
