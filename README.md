@@ -312,3 +312,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Adds `create_dragon_body`: a capped organic tube mesh following a 3D Catmull–Rom spine, with a radius profile that tapers or expands from neck through torso to tail.
 - Controls include 3–32 spine points, matching radius values, 8–64 longitudinal sections, 6–24 radial segments, width/height scaling, position and PBR material settings. The generated static mesh is capped at both ends and is editable as a standard scene mesh.
 - This builds a continuous body/neck/tail base only. It does not generate a dragon head, legs, scales, spikes, wing joints, skeleton, or animation. Check the end-cap normals and shape in the viewport for unusual spine directions.
+
+
+### General Surface Grid Builder
+- Adds `create_surface_grid`, a domain-neutral tool for building a rectangular 3D surface from rows of XYZ control points. Useful for terrain patches, architectural panels, cloth-like surfaces, vehicle body panels, and organic forms.
+- Accepts 2–32 rows and 2–32 points per row, requiring consistent row lengths. Creates indexed triangles, supports position/rotation and PBR material settings, optional double-sided rendering, and one undo snapshot.
+- Produces an open surface without thickness or side walls. It does not automatically smooth, unwrap UVs, close boundaries, or detect folded/self-intersecting grids. Review triangle winding and normals for the chosen point order.
