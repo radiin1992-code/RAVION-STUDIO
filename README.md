@@ -154,3 +154,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - The **Mirror** control opens a panel with X/Y/Z local-axis choices. **Apply Mirror** clips each triangle against the positive half-space of the selected local axis, triangulates the clipped polygons, then reflects that half across the object's local origin plane with reversed triangle winding.
 - Coincident seam positions are shared in the generated indexed geometry. The operation replaces the selected mesh and is a single Undo/Redo step; it also rebuilds Edit-mode markers.
 - This is a destructive, one-time symmetry operation, not a live non-destructive modifier. It does not keep a mirrored editing relationship after application. The plane is the object's local coordinate zero; move the mesh vertices or object origin before applying if a different symmetry plane is needed. UVs, colors, material groups, skin weights, and custom normals are not preserved. Triangle clipping and output size are guarded by safety limits.
+
+
+### Material Studio · PBR controls
+- Adds material presets for Plastic, Metal, Gold, Rubber, Glass, and Emissive/Glow, plus editable emissive color/intensity and opacity controls.
+- Material state (base color, roughness, metalness, emissive color/intensity, opacity) is included in project JSON and Undo/Redo snapshots, and is passed through the GLB exporter via Three.js standard material support.
+- Opacity below 1 enables standard alpha transparency and disables depth writing for the selected material. Glass appearance still depends on scene lighting and environment; this does not create physical refraction or a transmission shader. Emissive materials do not illuminate other objects without additional lighting/rendering support.
