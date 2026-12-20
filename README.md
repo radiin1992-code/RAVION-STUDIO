@@ -360,3 +360,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 - This is best-effort inference, not a full polygon/quad topology system. Curved triangulated surfaces, poles, n-gons, and irregular topology may stop or branch. It does not modify geometry or perform Loop Cut.
 
 - Edge-loop trace results now include `bufferIndices` alongside canonical vertex IDs. Pass these position-buffer indices to `edge_slide`; canonical IDs are for topology reporting only.
+
+
+### Loop Cut Preview
+- Adds the read-only `preview_quad_loop_cut` Agent tool. It reuses inferred quad-loop tracing and returns candidate cut segments joining the midpoints of consecutive opposite quad edges.
+- It validates that each span has four distinct canonical vertices and reports skipped spans and truncation warnings.
+- This is a geometric preview only: it does not split triangles, create new vertices, or modify UV/material data. Actual insertion still requires a separate triangle-splitting and attribute-interpolation implementation.
