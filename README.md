@@ -394,3 +394,8 @@ These operations currently target one selected triangle at a time. They rebuild 
 ### Live Mesh Geometry Self-Test
 - The Agent Bridge panel includes a `Run Mesh Self-Test` action. It creates a temporary two-triangle planar quad, exercises the production quad-loop trace, preview and insertion functions, verifies the expected triangle count and finite non-degenerate output, checks invalid seed rejection, then removes the fixture and restores the previous undo history.
 - The suite also checks one subdivision level (fourfold triangle count and finite output) and a wave deformation that must change vertex positions. These are in-app smoke tests of the current production functions, not a full test suite for all geometry operations or a substitute for Android browser testing.
+
+
+### Edit Mode Multi-Selection Feedback
+- Vertex, edge and face markers now use per-marker colors. Selected elements are highlighted in white while unselected markers retain their mode color.
+- Selection colors update immediately when tapping markers, toggling multi-selection, and clearing the current selection. The existing selection sets remain the source of truth; this is visual feedback only and does not change mesh topology or selection semantics.
