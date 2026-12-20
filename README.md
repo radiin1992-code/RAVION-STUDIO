@@ -90,3 +90,10 @@ These operations currently target one selected triangle at a time. They rebuild 
 - In Edge mode, select a starting edge and press Select Loop.
 - The selector follows connected edges through shared geometric endpoints, choosing only a unique, nearly straight continuation (direction dot product at least 0.94). It stops at corners, branches, ties, or ambiguous topology rather than guessing.
 - The resulting chain is selected as a group and can be transformed with the edit gizmo. This is a conservative aligned-edge chain selector, not a full Blender-style quad-loop algorithm; arbitrary triangulated surfaces, curved loops, and non-manifold junctions are not inferred.
+
+
+### Multi-edge bevel
+- The Bevel action now processes the currently selected edge markers in one geometry rebuild, using the existing adjustable width control.
+- It supports multiple selected edges when no triangle contains more than one selected edge. Before changing the mesh, it checks for shared-triangle conflicts, degenerate triangles, and selected edges without matching faces; unsafe batches are rejected without applying a partial edit.
+- Adjacent selected edges that meet in the same triangle must be beveled in separate operations. This is a conservative triangle-mesh bevel, not a production bevel modifier; UV seams, material boundaries, non-manifold topology, and bevel segments are not preserved or supported.
+- The completed batch is recorded as one Undo/Redo step.
