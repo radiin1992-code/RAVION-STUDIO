@@ -148,3 +148,9 @@ These operations currently target one selected triangle at a time. They rebuild 
 ### Surface smoothing
 - Sculpt mode adds **Smooth Surface** with 1–5 passes. It welds coincident triangle corners into a shared indexed mesh, builds vertex adjacency, then applies bounded Laplacian smoothing while keeping detected open-boundary vertices fixed.
 - The operation is one Undo/Redo step and updates normals and bounds. It is useful for softening the blocky voxel-shell result, but it is not a curvature-flow or volume-preserving smoother; repeated passes can shrink rounded forms and reduce sharp detail. UVs, colors, material groups, skin weights, and custom normals are not preserved. Meshes above the safety limit are rejected.
+
+
+### Mirror and symmetry
+- The **Mirror** control opens a panel with X/Y/Z local-axis choices. **Apply Mirror** clips each triangle against the positive half-space of the selected local axis, triangulates the clipped polygons, then reflects that half across the object's local origin plane with reversed triangle winding.
+- Coincident seam positions are shared in the generated indexed geometry. The operation replaces the selected mesh and is a single Undo/Redo step; it also rebuilds Edit-mode markers.
+- This is a destructive, one-time symmetry operation, not a live non-destructive modifier. It does not keep a mirrored editing relationship after application. The plane is the object's local coordinate zero; move the mesh vertices or object origin before applying if a different symmetry plane is needed. UVs, colors, material groups, skin weights, and custom normals are not preserved. Triangle clipping and output size are guarded by safety limits.
