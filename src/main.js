@@ -164,7 +164,7 @@ function setupRavionAgentBridge(){
  $('#closeAgentBridge').onclick=()=>panel.style.display='none';
  if(document.modelContext?.registerTool){
   const controller=new AbortController();
-  for(const spec of ravionAgentToolSpecs){try{document.modelContext.registerTool({...spec,execute:async(args)=>{try{return ravionToolResult(await invokeRavionTool(spec.name,args||{}))}catch(error){return ravionToolResult({error:String(error?.message||error)})}},signal:controller.signal})}catch(error){console.warn('RAVION WebMCP registration failed:',spec.name,error)}}
+  for(const spec of ravionAgentToolSpecs){try{document.modelContext.registerTool({name:spec.name,description:spec.description,inputSchema:spec.inputSchema,execute:async(args)=>{try{return ravionToolResult(await invokeRavionTool(spec.name,args||{}))}catch(error){return ravionToolResult({error:String(error?.message||error)})}},annotations:spec.annotations,signal:controller.signal})}catch(error){console.warn('RAVION WebMCP registration failed:',spec.name,error)}}
   window.addEventListener('pagehide',()=>controller.abort(),{once:true});
  }
 }
