@@ -380,3 +380,8 @@ These operations currently target one selected triangle at a time. They rebuild 
 - Undo history is recorded before replacing the source geometry. This remains a best-effort triangle-mesh approximation, not a general polygon Loop Cut.
 
 - Loop Cut face-pair selection was corrected to search all triangles incident to each traced edge and select the compatible coplanar pair. This supports interior strip edges that have two incident triangles, rather than incorrectly requiring every traced edge to be a boundary edge.
+
+
+### Viewport Loop Cut Controls
+- In Edit Mode, switch to Edge selection and tap exactly one edge marker. Use `Loop Cut Preview` to draw the inferred cut path in cyan directly on the selected mesh. Use `Insert Loop Cut` to apply the existing experimental insertion tool after a confirmation prompt. `Clear Preview` removes the overlay.
+- The viewport controls reuse the same Agent tool operations and limitations. A preview is not guaranteed to be insertable; inspect the returned result and save a project copy before destructive insertion.
