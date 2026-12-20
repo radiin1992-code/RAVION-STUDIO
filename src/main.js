@@ -132,6 +132,7 @@ const ravionAgentToolSpecs=[
 {name:'create_loft_surface',description:'Create a 3D loft surface by connecting matching 3D cross-section rings. Every section must contain the same number of ordered points.',inputSchema:{type:'object',properties:{name:{type:'string'},sections:{type:'array',minItems:2,maxItems:20,items:{type:'array',minItems:3,maxItems:32,items:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}}},closedProfile:{type:'boolean'},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},position:{type:'array',minItems:3,maxItems:3,items:{type:'number'}},rotation:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},required:['name','sections'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'create_wing_mesh',description:'Generate a parametric 3D wing mesh with tapered chord, sweep, camber and thickness.',inputSchema:{type:'object',properties:{name:{type:'string'},span:{type:'number',minimum:0.2,maximum:50},rootChord:{type:'number',minimum:0.1,maximum:20},tipChord:{type:'number',minimum:0.05,maximum:20},sweep:{type:'number',minimum:-15,maximum:15},camber:{type:'number',minimum:-2,maximum:2},thickness:{type:'number',minimum:0.005,maximum:2},spanSections:{type:'integer',minimum:2,maximum:24},chordSegments:{type:'integer',minimum:2,maximum:16},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},position:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},required:['name','span','rootChord','tipChord'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'deform_mesh',description:'Apply a controlled non-destructive-to-scene-state geometry deformation to an existing unlocked static mesh: twist, taper, bulge or wave along local Y.',inputSchema:{type:'object',properties:{name:{type:'string'},operation:{type:'string',enum:['twist','taper','bulge','wave']},amount:{type:'number',minimum:-6.28,maximum:6.28},frequency:{type:'number',minimum:0.1,maximum:20}},required:['name','operation','amount'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
+{name:'create_dragon_body',description:'Create an organic tapered dragon body, neck and tail mesh along a 3D spine path using a variable radius profile.',inputSchema:{type:'object',properties:{name:{type:'string'},spine:{type:'array',minItems:3,maxItems:32,items:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},radiusProfile:{type:'array',minItems:3,maxItems:32,items:{type:'number',minimum:0.02,maximum:5}},sections:{type:'integer',minimum:8,maximum:64},radialSegments:{type:'integer',minimum:6,maximum:24},widthScale:{type:'number',minimum:0.5,maximum:2},heightScale:{type:'number',minimum:0.5,maximum:2},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},position:{type:'array',minItems:3,maxItems:3,items:{type:'number'}}},required:['name','spine','radiusProfile'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'select_object',description:'Select a scene object by its exact name.',inputSchema:{type:'object',properties:{name:{type:'string'}},required:['name'],additionalProperties:false},annotations:{readOnlyHint:false}},
 {name:'transform_object',description:'Set position, Euler rotation in radians, and/or scale for an unlocked object.',inputSchema:{type:'object',properties:{name:{type:'string'},position:{type:'array',items:{type:'number'},minItems:3,maxItems:3},rotation:{type:'array',items:{type:'number'},minItems:3,maxItems:3},scale:{type:'array',items:{type:'number'},minItems:3,maxItems:3}},required:['name'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
 {name:'set_material',description:'Set base color, roughness, metalness, opacity or emissive values on an object.',inputSchema:{type:'object',properties:{name:{type:'string'},color:{type:'string'},roughness:{type:'number',minimum:0,maximum:1},metalness:{type:'number',minimum:0,maximum:1},opacity:{type:'number',minimum:0.05,maximum:1},emissive:{type:'string'},emissiveIntensity:{type:'number',minimum:0,maximum:5}},required:['name'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
@@ -146,6 +147,39 @@ async function invokeRavionTool(name,args={}){
   const type=args.type;if(!['Box','Sphere','Cylinder','Cone','Capsule','Torus','TorusKnot','Icosahedron','Plane'].includes(type))throw new Error('Unsupported primitive type');
   const opts={name:args.name,position:args.position,scale:args.scale,color:args.color,quiet:true};
   const mesh=addMesh(type,opts);return {created:true,name:mesh.name,type,position:mesh.position.toArray(),vertices:mesh.geometry.getAttribute('position')?.count||0,triangles:Math.floor((mesh.geometry.index?.count??mesh.geometry.getAttribute('position')?.count??0)/3)};
+ }
+ if(name==='create_dragon_body'){
+  const spine=args.spine,profile=args.radiusProfile;
+  if(typeof args.name!=='string'||!args.name.trim()||args.name.length>80||objects.some(o=>o.name===args.name))throw new Error('Mesh name must be unique and 1-80 characters');
+  if(!Array.isArray(spine)||spine.length<3||spine.length>32||!spine.every(p=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)&&p.every(v=>Math.abs(v)<=10000)))throw new Error('Spine requires 3-32 finite XYZ points within ±10000');
+  if(!Array.isArray(profile)||profile.length!==spine.length||!profile.every(v=>Number.isFinite(v)&&v>=.02&&v<=5))throw new Error('radiusProfile must match spine point count; each radius must be 0.02-5');
+  const sections=args.sections??32,radial=args.radialSegments??12,width=args.widthScale??1,height=args.heightScale??.8;
+  if(!Number.isInteger(sections)||sections<8||sections>64||!Number.isInteger(radial)||radial<6||radial>24)throw new Error('Body resolution is out of range');
+  for(const [k,v] of [['widthScale',width],['heightScale',height]])if(!Number.isFinite(v)||v<.5||v>2)throw new Error(k+' must be between 0.5 and 2');
+  if(args.color!==undefined&&!/^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(args.color))throw new Error('Invalid hex color');
+  for(const k of ['roughness','metalness'])if(args[k]!==undefined&&(!Number.isFinite(args[k])||args[k]<0||args[k]>1))throw new Error(k+' must be between 0 and 1');
+  if(args.position!==undefined&&(!Array.isArray(args.position)||args.position.length!==3||!args.position.every(Number.isFinite)))throw new Error('Invalid position');
+  const points=spine.map(p=>new THREE.Vector3(...p));
+  for(let i=1;i<points.length;i++)if(points[i].distanceTo(points[i-1])<1e-5)throw new Error('Spine points must not be repeated');
+  const curve=new THREE.CatmullRomCurve3(points,false,'centripetal');
+  const vertices=[],indices=[],ring=radial,ringCount=sections;
+  const radiusAt=t=>{const f=t*(profile.length-1),i=Math.min(profile.length-2,Math.floor(f)),u=f-i;return profile[i]+(profile[i+1]-profile[i])*u;};
+  for(let j=0;j<=ringCount;j++){
+   const t=j/ringCount,center=curve.getPointAt(t),tangent=curve.getTangentAt(t).normalize();
+   let reference=Math.abs(tangent.y)>.92?new THREE.Vector3(1,0,0):new THREE.Vector3(0,1,0);
+   const normal=new THREE.Vector3().crossVectors(tangent,reference).normalize();
+   const binormal=new THREE.Vector3().crossVectors(tangent,normal).normalize();
+   const radius=radiusAt(t);
+   for(let k=0;k<ring;k++){const a=2*Math.PI*k/ring;const p=center.clone().addScaledVector(normal,Math.cos(a)*radius*width).addScaledVector(binormal,Math.sin(a)*radius*height);vertices.push(p.x,p.y,p.z);}
+  }
+  for(let j=0;j<ringCount;j++)for(let k=0;k<ring;k++){const a=j*ring+k,b=j*ring+(k+1)%ring,c=(j+1)*ring+k,d=(j+1)*ring+(k+1)%ring;indices.push(a,b,c,b,d,c);}
+  const startCenter=vertices.length/3;vertices.push(...points[0].toArray());
+  const endCenter=vertices.length/3;vertices.push(...points[points.length-1].toArray());
+  for(let k=0;k<ring;k++){const next=(k+1)%ring;indices.push(startCenter,next,k);const a=ringCount*ring+k,b=ringCount*ring+next;indices.push(endCenter,a,b);}
+  if(vertices.length/3>1600||indices.length/3>3000)throw new Error('Dragon body exceeds geometry safety budget');
+  const mesh=addMesh('CustomMesh',{name:args.name,vertices,indices,position:args.position||[0,0,0],color:args.color,roughness:args.roughness,metalness:args.metalness,quiet:true});
+  mesh.geometry.computeBoundingBox();recordHistory();updateStatus();
+  return {created:true,name:mesh.name,kind:'dragon-body',spinePoints:spine.length,sections:ringCount,radialSegments:radial,vertices:vertices.length/3,triangles:indices.length/3,capped:true};
  }
  if(name==='create_wing_mesh'){
   const {span,rootChord,tipChord}=args;
