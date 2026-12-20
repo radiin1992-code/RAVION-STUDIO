@@ -128,6 +128,34 @@ $('#newBtn').title='New scene (long press to load Ravion JSON)';
 
 /* RAVION Agent Tool API — explicit, schema-limited editor actions.
    This does not contain an AI model or an OpenAI API key. */
+function runRavionMeshSelfTests(){
+ const results=[],fixtureName='__RAVION_SELF_TEST_QUAD__',previousSelected=selected,previousHistory=history.slice(),previousHistoryIndex=historyIndex;
+ let fixture=null;
+ const check=(name,fn)=>{try{const value=fn();if(value!==true)throw new Error(typeof value==='string'?value:'Assertion returned false');results.push({name,passed:true})}catch(error){results.push({name,passed:false,error:error.message})}};
+ try{
+  clearTimeout(historyTimer);clearLoopCutPreview();
+  const existing=objects.find(o=>o.name===fixtureName);if(existing)throw new Error('A reserved self-test object already exists; rename or remove it first');
+  fixture=addMesh('Custom',{name:fixtureName,quiet:true,position:[0,0,0],vertices:[0,0,0,1,0,0,1,1,0,0,1,0],indices:[0,1,2,0,2,3]});
+  check('fixture_has_two_triangles',()=>fixture.geometry.index?.count===6);
+  const trace=invokeRavionTool('trace_quad_edge_loop',{name:fixtureName,vertexA:0,vertexB:1});
+  check('trace_finds_opposite_edge',()=>trace.edges?.length===2&&trace.edges[0].vertices.length===2&&trace.edges[1].vertices.length===2);
+  const preview=invokeRavionTool('preview_quad_loop_cut',{name:fixtureName,vertexA:0,vertexB:1});
+  check('preview_creates_one_cut_span',()=>preview.segmentCount===1&&preview.segments?.length===1);
+  const inserted=invokeRavionTool('insert_quad_loop_cut',{name:fixtureName,vertexA:0,vertexB:1});
+  check('insert_splits_both_triangles',()=>inserted.inserted===true&&inserted.cutSpans===1&&inserted.originalTriangles===2&&inserted.newTriangles===6);
+  check('inserted_geometry_is_finite_and_non_degenerate',()=>{const p=fixture.geometry.getAttribute('position');if(!p||p.count!==18)return false;for(let i=0;i<p.count;i++)if(!Number.isFinite(p.getX(i))||!Number.isFinite(p.getY(i))||!Number.isFinite(p.getZ(i)))return false;for(let i=0;i<p.count;i+=3){const a=new THREE.Vector3().fromBufferAttribute(p,i),b=new THREE.Vector3().fromBufferAttribute(p,i+1),c=new THREE.Vector3().fromBufferAttribute(p,i+2);if(b.sub(a).cross(c.sub(a)).lengthSq()<1e-12)return false}return true});
+  check('invalid_seed_is_rejected',()=>{try{invokeRavionTool('trace_quad_edge_loop',{name:fixtureName,vertexA:0,vertexB:99});return false}catch(_){return true}});
+ }catch(error){results.push({name:'self_test_setup',passed:false,error:error.message})}
+ finally{
+  clearLoopCutPreview();
+  if(fixture){const at=objects.indexOf(fixture);if(at>=0)objects.splice(at,1);scene.remove(fixture);fixture.geometry.dispose();if(Array.isArray(fixture.material))fixture.material.forEach(x=>x.dispose());else fixture.material.dispose()}
+  history=previousHistory;historyIndex=previousHistoryIndex;select(previousSelected&&objects.includes(previousSelected)?previousSelected:null);updateStatus();
+ }
+ const passed=results.filter(x=>x.passed).length,failed=results.length-passed;
+ const report={suite:'RAVION mesh geometry smoke tests',passed,failed,total:results.length,results,notes:'Tests run against the live production tool functions using a temporary two-triangle quad fixture. The fixture is removed and the prior undo history is restored.'};
+ const output=$('#meshSelfTestReport');if(output)output.textContent=results.map(x=>(x.passed?'PASS ':'FAIL ')+x.name+(x.error?' — '+x.error:'')).join('\\n')+'\\n'+passed+'/'+results.length+' passed';
+ toast('Mesh self-test: '+passed+'/'+results.length+' passed'+(failed?' · '+failed+' failed':''));return report;
+}
 const ravionAgentToolSpecs=[
 {name:'get_scene_info',description:'Read current RAVION scene objects, transforms and mesh statistics.',inputSchema:{type:'object',properties:{includeHidden:{type:'boolean'}},additionalProperties:false},annotations:{readOnlyHint:true}},
 {name:'create_mesh',description:'Create one supported primitive mesh in the live viewport.',inputSchema:{type:'object',properties:{type:{type:'string',enum:['Box','Sphere','Cylinder','Cone','Capsule','Torus','TorusKnot','Icosahedron','Plane']},name:{type:'string'},position:{type:'array',items:{type:'number'},minItems:3,maxItems:3},scale:{type:'array',items:{type:'number'},minItems:3,maxItems:3},color:{type:'string'}},required:['type'],additionalProperties:false},annotations:{readOnlyHint:false,consequentialHint:true}},
@@ -527,7 +555,7 @@ window.ravionAgent={version:'1.0.0',tools:ravionAgentToolSpecs.map(t=>({name:t.n
 function setupRavionAgentBridge(){
  const panel=$('#agentBridgePanel'),btn=$('#agentBridgeBtn'),label=$('#agentBridgeStatus');if(!panel||!btn)return;
  btn.onclick=()=>{panel.style.display=panel.style.display==='none'?'block':'none';if(panel.style.display==='block')label.textContent='Editor API ready · '+objects.length+' scene object(s). '+(document.modelContext?.registerTool?'WebMCP detected in this browser.':'WebMCP is not available in this browser session.');};
- $('#closeAgentBridge').onclick=()=>panel.style.display='none';
+ $('#runMeshSelfTestsBtn').onclick=runRavionMeshSelfTests;$('#closeAgentBridge').onclick=()=>panel.style.display='none';
  if(document.modelContext?.registerTool){
   const controller=new AbortController(),signal=controller.signal;
   const registrations=Promise.allSettled(ravionAgentToolSpecs.map(spec=>document.modelContext.registerTool({name:spec.name,description:spec.description,inputSchema:spec.inputSchema,execute:async(args)=>{try{return await invokeRavionTool(spec.name,args||{})}catch(error){return {error:String(error?.message||error)}}},annotations:spec.annotations},{signal})));
