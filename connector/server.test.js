@@ -2,6 +2,7 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import net from "node:net";
+import WebSocket from "ws";
 
 const token = "ravion-test-token-only";
 let child;
@@ -111,4 +112,106 @@ test("invalid JSON receives a client error", async () => {
     body: "{not-json"
   });
   assert.equal(response.status, 400);
+});
+
+
+function nextSocketMessage(socket, timeoutMs = 3000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off("message", onMessage);
+      reject(new Error("Timed out waiting for connector WebSocket message"));
+    }, timeoutMs);
+    function onMessage(raw) {
+      clearTimeout(timer);
+      socket.off("message", onMessage);
+      try { resolve(JSON.parse(raw.toString())); }
+      catch (error) { reject(error); }
+    }
+    socket.on("message", onMessage);
+  });
+}
+
+async function pairEditor() {
+  const bridgeUrl = baseUrl.replace(/^http/, "ws") + "/bridge";
+  const socket = new WebSocket(bridgeUrl);
+  await new Promise((resolve, reject) => {
+    socket.once("open", resolve);
+    socket.once("error", reject);
+  });
+  const connected = nextSocketMessage(socket);
+  socket.send(JSON.stringify({ type: "auth", token }));
+  assert.equal((await connected).type, "connected");
+
+  const registered = nextSocketMessage(socket);
+  socket.send(JSON.stringify({
+    type: "register_tools",
+    tools: [{
+      name: "test_scene_info",
+      description: "Return a test scene summary.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      annotations: { readOnlyHint: true }
+    }]
+  }));
+  const acknowledgement = await registered;
+  assert.equal(acknowledgement.type, "tools_registered");
+  assert.equal(acknowledgement.count, 1);
+  return socket;
+}
+
+async function mcpRequest(id, method, params = {}) {
+  return fetch(`${baseUrl}/mcp`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id, method, params })
+  });
+}
+
+test("paired editor registers tools and receives live tool calls", async () => {
+  const editorSocket = await pairEditor();
+  try {
+    const listResponse = await mcpRequest(10, "tools/list");
+    const listBody = await listResponse.json();
+    assert.ok(listBody.result.tools.some(tool => tool.name === "test_scene_info"));
+
+    const incomingCall = nextSocketMessage(editorSocket);
+    const callResponsePromise = mcpRequest(11, "tools/call", {
+      name: "test_scene_info",
+      arguments: {}
+    });
+    const call = await incomingCall;
+    assert.equal(call.type, "tool_call");
+    assert.equal(call.name, "test_scene_info");
+    editorSocket.send(JSON.stringify({
+      type: "tool_result",
+      id: call.id,
+      result: { objects: 2, selected: "TestCube" }
+    }));
+
+    const callResponse = await callResponsePromise;
+    assert.equal(callResponse.status, 200);
+    const callBody = await callResponse.json();
+    assert.deepEqual(callBody.result.structuredContent, { objects: 2, selected: "TestCube" });
+  } finally {
+    editorSocket.close();
+  }
+});
+
+test("editor disconnect safely fails an in-flight tool call", async () => {
+  const editorSocket = await pairEditor();
+  const incomingCall = nextSocketMessage(editorSocket);
+  const callResponsePromise = mcpRequest(12, "tools/call", {
+    name: "test_scene_info",
+    arguments: {}
+  });
+  const call = await incomingCall;
+  assert.equal(call.type, "tool_call");
+  editorSocket.close();
+
+  const response = await callResponsePromise;
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.match(body.result.content[0].text, /disconnected/i);
 });
