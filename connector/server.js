@@ -474,8 +474,17 @@ wss.on("connection", ws => {
       const tokenData = readDeviceToken(msg.token);
       editorDeviceId = tokenData?.deviceId || null;
       if (editor && editor !== ws) editor.close(4001, "Replaced by new editor session");
+      if (editor && editor !== ws) {
+        editor.close(4001, "Replaced by new editor session");
+        for (const [callId] of pending) {
+          settlePending(callId, toolFailure("The paired RAVION editor was replaced by a new session."));
+        }
+      }
       editor = ws;
-      editorReady = true;
+      // Do not expose a previous editor's tool catalog during the new editor's
+      // authentication/registration window. The UI also waits for this ack.
+      editorReady = false;
+      toolsByName.clear();
       ws.send(JSON.stringify({ type: "connected" }));
       return;
     }
@@ -500,6 +509,7 @@ wss.on("connection", ws => {
           });
         }
       }
+      editorReady = true;
       ws.send(JSON.stringify({ type: "tools_registered", count: toolsByName.size }));
       return;
     }
