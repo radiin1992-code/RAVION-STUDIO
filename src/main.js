@@ -559,6 +559,8 @@ async function invokeRavionTool(name,args={}){
 }
 window.ravionAgent={version:'1.0.0',tools:ravionAgentToolSpecs.map(t=>({name:t.name,description:t.description,inputSchema:t.inputSchema})),invoke:invokeRavionTool,get connected(){return !!document.modelContext}};
 function setupRavionAgentBridge(){
+ const agentPanel=$('#agentBridgePanel'),agentButton=$('#agentBridgeBtn');
+ if(agentButton&&agentPanel){agentButton.addEventListener('click',()=>{const opening=agentPanel.style.display!=='block';agentPanel.style.display=opening?'block':'none';if(opening){const status=$('#agentBridgeStatus');if(status)status.textContent='Editor API ready · '+objects.length+' scene object(s).';agentPanel.scrollTop=0;}});}
  let remoteSocket=null,reconnectTimer=null,reconnectAttempt=0,shouldReconnect=false,activeToken=null;
  const remoteStatus=$('#ravionRemoteStatus'),tokenInput=$('#ravionBridgeToken'),urlInput=$('#ravionBridgeUrl'),healthStatus=$('#ravionConnectorHealth');
  async function checkConnectorHealth(){try{const endpoint=new URL(urlInput?.value.trim()||'wss://ravion-studio-connector.onrender.com/bridge');endpoint.protocol='https:';endpoint.pathname='/healthz';endpoint.search='';endpoint.hash='';if(healthStatus)healthStatus.textContent='Checking connector…';const response=await fetch(endpoint.toString(),{method:'GET',mode:'cors',cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.json();if(!data.ok)throw new Error('Unexpected health response');if(healthStatus)healthStatus.textContent='Server online · editor '+(data.editorConnected?'connected':'not paired')+' · '+data.registeredTools+' tools';return data;}catch(error){if(healthStatus)healthStatus.textContent='Health check failed · '+String(error?.message||error);return null;}}
@@ -651,8 +653,7 @@ function setupRavionAgentBridge(){
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&shouldReconnect&&!remoteSocket)scheduleReconnect();});
  window.addEventListener('pagehide',()=>{const socket=remoteSocket;remoteSocket=null;if(socket&&socket.readyState< WebSocket.CLOSING)socket.close(1000,'Page navigation');},{once:true});
  if(sessionStorage.getItem('ravionAutoReconnect')==='1'&&sessionStorage.getItem('ravionConnectorToken')){shouldReconnect=true;remoteStatus.textContent='Restoring your previous editor connection…';openRemoteConnection();}
- const panel=$('#agentBridgePanel'),btn=$('#agentBridgeBtn'),label=$('#agentBridgeStatus');if(!panel||!btn)return;
- btn.onclick=()=>{panel.style.display=panel.style.display==='none'?'block':'none';if(panel.style.display==='block'){label.textContent='Editor API ready · '+objects.length+' scene object(s). '+(document.modelContext?.registerTool?'WebMCP detected in this browser.':'WebMCP is not available in this browser session.');checkConnectorHealth();}};
+ const panel=$('#agentBridgePanel');if(!panel)return;
  $('#runMeshSelfTestsBtn').onclick=runRavionMeshSelfTests;$('#closeAgentBridge').onclick=()=>panel.style.display='none';
  if(document.modelContext?.registerTool){
   const controller=new AbortController(),signal=controller.signal;
