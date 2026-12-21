@@ -662,7 +662,84 @@ function setupRavionAgentBridge(){
   window.addEventListener('pagehide',()=>controller.abort(),{once:true});
  }
 }
+
+function ravionCommandParts(kind){
+ const parts=[];
+ const add=(type,name,position,scale,color,rotation=[0,0,0],metalness=.08,roughness=.55)=>parts.push({type,name,position,scale,color,rotation,metalness,roughness});
+ if(kind==='chest'){
+  add('Box','Chest_Wood_Base',[0,.72,0],[2.5,1.05,1.45],'#754323');
+  add('Box','Chest_Wood_Front',[0,.78,.755],[2.35,.82,.055],'#9b6030');
+  add('Box','Chest_Wood_Back',[0,.78,-.755],[2.35,.82,.055],'#87502b');
+  add('Box','Chest_Wood_Left',[-1.28,.78,0],[.055,.82,1.4],'#87502b');
+  add('Box','Chest_Wood_Right',[1.28,.78,0],[.055,.82,1.4],'#87502b');
+  for(let i=0;i<5;i++)add('Box','Chest_Lid_Segment_'+i,[-1+i*.5,1.48,-.02],[.52,.62,1.5],'#89532d',[0,0,(i-2)*-.11][0]||0,[0,0,(i-2)*-.11]);
+  for(let z of [-.61,.61])add('Box','Chest_Gold_Band_'+(z<0?'Back':'Front'),[0,1.02,z],[2.58,.13,.09],'#c69a42',[0,0,0],.82,.28);
+  for(let x of [-1.22,1.22])add('Box','Chest_Side_Band_'+(x<0?'L':'R'),[x,1.02,0],[.09,.13,1.48],'#c69a42',[0,0,0],.82,.28);
+  add('Box','Chest_Lock_Plate',[0,.9,.83],[.42,.42,.09],'#d8ad4c',[0,0,0],.9,.22);
+  add('Box','Chest_Lock_Slot',[0,.9,.89],[.12,.2,.035],'#30251b',[0,0,0],.6,.3);
+  for(let x of [-.95,.95])add('Box','Chest_Hinge_'+(x<0?'L':'R'),[x,1.55,-.77],[.22,.35,.08],'#4a4e55',[.15,0,0],.85,.3);
+  add('Box','Chest_Interior_Shadow',[0,1.05,0],[1.9,.08,1.05],'#2b1b13');
+ }else if(kind==='car'){
+  add('Box','Car_Chassis',[0,.75,0],[3.6,.48,1.65],'#bd2828');
+  add('Box','Car_Hood',[1.15,1.02,0],[1.15,.22,1.62],'#d63830');
+  add('Box','Car_Rear_Deck',[-1.25,1.02,0],[.9,.22,1.62],'#a91f25');
+  add('Box','Car_Cabin',[0,1.42,0],[1.75,.95,1.38],'#b72c2c');
+  add('Box','Car_Windshield',[.48,1.52,0],[.08,.62,1.23],'#8ed5e8',[0,0,-.35],.25,.18);
+  add('Box','Car_Rear_Window',[-.88,1.52,0],[.08,.58,1.2],'#8ed5e8',[0,0,.35],.25,.18);
+  for(let z of [-.72,.72])for(let x of [-.48,.48])add('Box','Car_Side_Window_'+x+'_'+z,[x,1.55,z],[.78,.52,.035],'#8ed5e8',[0,0,0],.25,.18);
+  for(let x of [-1.25,1.25])for(let z of [-.88,.88])add('Cylinder','Car_Wheel_'+x+'_'+z,[x,.48,z],[.48,.48,.22],'#20242b',[Math.PI/2,0,0],.05,.85);
+  for(let x of [-1.25,1.25])for(let z of [-1,1])add('Cylinder','Car_Rim_'+x+'_'+z,[x,.48,z*1.012],[.23,.23,.235],'#b7bdc8',[Math.PI/2,0,0],.85,.25);
+  for(let z of [-.58,.58])add('Box','Car_Headlight_'+z,[1.82,.88,z],[.08,.22,.38],'#fff0ad',[0,0,0],.15,.2);
+  for(let z of [-.58,.58])add('Box','Car_TailLight_'+z,[-1.82,.88,z],[.08,.2,.34],'#ff3434');
+  add('Box','Car_Bumper_Front',[1.91,.58,0],[.14,.18,1.5],'#555b65',[0,0,0],.7,.32);
+  add('Box','Car_Bumper_Rear',[-1.91,.58,0],[.14,.18,1.5],'#555b65',[0,0,0],.7,.32);
+  add('Box','Car_Interior_Dashboard',[.55,1.15,0],[.38,.16,1.1],'#252a33');
+  add('Torus','Car_Steering_Wheel',[.45,1.35,-.32],[.19,.19,.035],'#17191d',[Math.PI/2,0,0],.2,.5);
+  add('Box','Car_Seat_Left',[-.35,1.12,-.36],[.48,.48,.42],'#343a45');
+  add('Box','Car_Seat_Right',[-.35,1.12,.36],[.48,.48,.42],'#343a45');
+ }else{
+  const match=kind;
+  add(match,'Command_Object',[0,1,0],[1.5,1.5,1.5],'#8c6cff');
+ }
+ return parts;
+}
+function setupRavionCommandStudio(){
+ const panel=$('#commandStudioPanel'),input=$('#ravionCommandInput'),status=$('#ravionCommandStatus');
+ const show=()=>{if(panel)panel.style.display=panel.style.display==='block'?'none':'block';};
+ $('#commandStudioBtn')?.addEventListener('click',show);
+ $('#closeCommandStudio')?.addEventListener('click',()=>{if(panel)panel.style.display='none'});
+ $('#commandChestExample')?.addEventListener('click',()=>{if(input)input.value='Build a detailed fantasy treasure chest'});
+ $('#commandCarExample')?.addEventListener('click',()=>{if(input)input.value='Build a detailed red sports car'});
+ async function run(){
+  const prompt=(input?.value||'').trim();
+  if(!prompt){if(status)status.textContent='Write a model request first.';return;}
+  const lower=prompt.toLowerCase();let kind=null;
+  if(/chest|treasure|صندوق|گنج/.test(lower))kind='chest';
+  else if(/car|vehicle|ماشین|خودرو|اتومبیل/.test(lower))kind='car';
+  else if(/sphere|ball|کره/.test(lower))kind='Sphere';
+  else if(/cylinder|استوانه/.test(lower))kind='Cylinder';
+  else if(/cone|مخروط/.test(lower))kind='Cone';
+  else if(/dragon|دراگون|اژدها/.test(lower))kind='Icosahedron';
+  else if(/cube|box|مکعب|جعبه/.test(lower))kind='Box';
+  if(!kind){if(status)status.textContent='This local builder currently supports treasure chest, car, cube, sphere, cylinder and cone. More model generators are being added.';return;}
+  const parts=ravionCommandParts(kind),prefix='Cmd'+Date.now()+'_';
+  const safeParts=parts.map(p=>({...p,name:prefix+p.name}));
+  if(status)status.textContent='Building '+safeParts.length+' real mesh parts…';
+  const button=$('#runRavionCommand');if(button)button.disabled=true;
+  try{
+   const result=invokeRavionTool('create_mesh_plan',{parts:safeParts});
+   if(status)status.textContent='Success · created '+result.created+' mesh parts. Existing scene objects were preserved.';
+   if(panel)panel.style.display='none';
+   toast('Command Studio: '+result.created+' mesh parts created');
+  }catch(error){if(status)status.textContent='Build failed · '+String(error?.message||error);}
+  finally{if(button)button.disabled=false;}
+ }
+ $('#runRavionCommand')?.addEventListener('click',run);
+ input?.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();run();}});
+}
+
 setupRavionAgentBridge();
+setupRavionCommandStudio();
 
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 addMesh('Box');
