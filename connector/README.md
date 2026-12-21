@@ -49,3 +49,21 @@ The WebSocket editor bridge checks the browser `Origin` header against `RAVION_W
 The owner-only `GET /devices` endpoint lists device labels, creation time, last-seen time, expiry and revocation state. The owner-only `POST /devices/revoke` endpoint revokes a device by registry ID. Revoking the currently connected device also closes its editor WebSocket session. Pairing codes remain in connector memory and are invalidated by a connector restart.
 
 The device-record table is in a private Postgres schema, has RLS enabled, and has no public/anon/authenticated grants. The separate connector-secret-hash table is also in the private schema with public/anon/authenticated grants revoked and RLS enabled. The RPC functions are executable only by the Supabase server role. The Edge Function validates a separate high-entropy connector-to-registry secret; keep `RAVION_REGISTRY_SECRET`, `RAVION_REGISTRY_API_KEY`, and `RAVION_REGISTRY_URL` configured only on the Render connector. Never put the registry secret or any Supabase server secret in the browser or Git repository. Rotating `RAVION_CONNECTOR_TOKEN` invalidates all existing device signatures; the registry secret can be rotated independently by updating the stored hash and the Render environment together.
+
+
+## Run the connector diagnostic
+
+From the `connector` directory, set the connector token in your shell and run:
+
+```bash
+RAVION_CONNECTOR_TOKEN="your-connector-token" npm run doctor
+```
+
+Optionally set `RAVION_CONNECTOR_URL` when testing a non-production connector. The diagnostic checks the public health endpoint, authenticated MCP initialization, tool discovery, and the live editor pairing status. It never prints the supplied token.
+
+Exit codes:
+- `0`: connector and MCP checks passed, and the editor is paired.
+- `1`: a network, authentication, protocol, or required-tool check failed.
+- `2`: the connector is reachable, but the token was omitted or the editor is not paired yet.
+
+The diagnostic does not create, delete, or modify scene objects.
