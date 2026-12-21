@@ -486,3 +486,36 @@ test("device pairing exchange is rate-limited after repeated invalid codes", asy
   });
   assert.equal(limited.status, 429);
 });
+
+
+test("replacing the paired editor fails old calls and exposes only the new tool catalog", async () => {
+  const firstEditor = await pairEditor();
+  const firstCallMessage = nextSocketMessage(firstEditor);
+  const oldCallPromise = mcpRequest(30, "tools/call", {
+    name: "test_scene_info",
+    arguments: {}
+  });
+  const firstCall = await firstCallMessage;
+  assert.equal(firstCall.type, "tool_call");
+
+  const secondEditor = await pairEditor();
+  try {
+    const oldCallResponse = await oldCallPromise;
+    const oldCallBody = await oldCallResponse.json();
+    assert.match(oldCallBody.result.content[0].text, /replaced/i);
+
+    const listResponse = await mcpRequest(31, "tools/list");
+    const listBody = await listResponse.json();
+    assert.deepEqual(listBody.result.tools.map(tool => tool.name), ["ravion_editor_status", "test_scene_info"]);
+
+    const statusResponse = await mcpRequest(32, "tools/call", {
+      name: "ravion_editor_status",
+      arguments: {}
+    });
+    const statusBody = await statusResponse.json();
+    assert.equal(statusBody.result.structuredContent.connected, true);
+  } finally {
+    firstEditor.terminate();
+    secondEditor.close();
+  }
+});

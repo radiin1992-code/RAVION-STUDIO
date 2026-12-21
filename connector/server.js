@@ -473,7 +473,6 @@ wss.on("connection", ws => {
       authenticated = true;
       const tokenData = readDeviceToken(msg.token);
       editorDeviceId = tokenData?.deviceId || null;
-      if (editor && editor !== ws) editor.close(4001, "Replaced by new editor session");
       if (editor && editor !== ws) {
         editor.close(4001, "Replaced by new editor session");
         for (const [callId] of pending) {
