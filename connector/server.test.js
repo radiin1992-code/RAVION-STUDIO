@@ -217,6 +217,15 @@ async function pairEditor() {
   socket.send(JSON.stringify({ type: "auth", token }));
   assert.equal((await connected).type, "connected");
 
+  // Authentication alone must not make a new editor ready or leak the
+  // previous editor's tool catalog while this session registers its tools.
+  const healthDuringRegistration = await fetch(`${baseUrl}/healthz`);
+  const healthBody = await healthDuringRegistration.json();
+  assert.equal(healthBody.editorConnected, false);
+  const toolsDuringRegistration = await mcpRequest(9, "tools/list");
+  const toolsDuringRegistrationBody = await toolsDuringRegistration.json();
+  assert.deepEqual(toolsDuringRegistrationBody.result.tools.map(tool => tool.name), ["ravion_editor_status"]);
+
   const registered = nextSocketMessage(socket);
   socket.send(JSON.stringify({
     type: "register_tools",
@@ -230,6 +239,8 @@ async function pairEditor() {
   const acknowledgement = await registered;
   assert.equal(acknowledgement.type, "tools_registered");
   assert.equal(acknowledgement.count, 1);
+  const readyHealth = await fetch(`${baseUrl}/healthz`);
+  assert.equal((await readyHealth.json()).editorConnected, true);
   return socket;
 }
 
