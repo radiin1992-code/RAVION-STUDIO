@@ -672,7 +672,7 @@ function ravionCommandParts(kind){
   add('Box','Chest_Wood_Back',[0,.78,-.755],[2.35,.82,.055],'#87502b');
   add('Box','Chest_Wood_Left',[-1.28,.78,0],[.055,.82,1.4],'#87502b');
   add('Box','Chest_Wood_Right',[1.28,.78,0],[.055,.82,1.4],'#87502b');
-  for(let i=0;i<5;i++)add('Box','Chest_Lid_Segment_'+i,[-1+i*.5,1.48,-.02],[.52,.62,1.5],'#89532d',[0,0,(i-2)*-.11][0]||0,[0,0,(i-2)*-.11]);
+  for(let i=0;i<5;i++)add('Box','Chest_Lid_Segment_'+i,[-1+i*.5,1.48,-.02],[.52,.62,1.5],'#89532d',[0,0,(i-2)*-.11]);
   for(let z of [-.61,.61])add('Box','Chest_Gold_Band_'+(z<0?'Back':'Front'),[0,1.02,z],[2.58,.13,.09],'#c69a42',[0,0,0],.82,.28);
   for(let x of [-1.22,1.22])add('Box','Chest_Side_Band_'+(x<0?'L':'R'),[x,1.02,0],[.09,.13,1.48],'#c69a42',[0,0,0],.82,.28);
   add('Box','Chest_Lock_Plate',[0,.9,.83],[.42,.42,.09],'#d8ad4c',[0,0,0],.9,.22);
