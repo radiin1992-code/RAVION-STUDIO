@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "doctor": "node doctor.js"
   },
   "dependencies": {
     "ws": "^8.18.0"
