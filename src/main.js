@@ -704,10 +704,7 @@ function ravionCommandParts(kind){
  return parts;
 }
 function setupRavionCommandStudio(){
- const panel=$('#commandStudioPanel'),input=$('#ravionCommandInput'),status=$('#ravionCommandStatus');
- const show=()=>{if(panel)panel.style.display=panel.style.display==='block'?'none':'block';};
- $('#commandStudioBtn')?.addEventListener('click',show);
- $('#closeCommandStudio')?.addEventListener('click',()=>{if(panel)panel.style.display='none'});
+ const input=$('#ravionCommandInput'),status=$('#ravionCommandStatus');
  $('#commandChestExample')?.addEventListener('click',()=>{if(input)input.value='Build a detailed fantasy treasure chest'});
  $('#commandCarExample')?.addEventListener('click',()=>{if(input)input.value='Build a detailed red sports car'});
  async function run(){
@@ -729,7 +726,6 @@ function setupRavionCommandStudio(){
   try{
    const result=invokeRavionTool('create_mesh_plan',{parts:safeParts});
    if(status)status.textContent='Success · created '+result.created+' mesh parts. Existing scene objects were preserved.';
-   if(panel)panel.style.display='none';
    toast('Command Studio: '+result.created+' mesh parts created');
   }catch(error){if(status)status.textContent='Build failed · '+String(error?.message||error);}
   finally{if(button)button.disabled=false;}
