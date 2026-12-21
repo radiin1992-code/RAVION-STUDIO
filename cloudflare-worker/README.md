@@ -1,44 +1,60 @@
 # RAVION MCP Gateway (Cloudflare Worker)
 
-This Worker is a small, server-side authentication adapter for the existing RAVION connector.
+This Worker is an authentication gateway for the existing RAVION MCP connector. It does not replace the RAVION editor, the Render connector, or the editor's WebSocket bridge.
 
-It exposes a path-token MCP URL:
+## Architecture
 
-`https://<worker-host>/mcp/<MCP_PATH_TOKEN>`
+```text
+ChatGPT MCP client
+  -> Cloudflare Worker: /mcp/<path-token>
+  -> Render RAVION connector: /mcp (server-side Bearer token)
+  -> WebSocket /bridge
+  -> paired RAVION browser editor
+  -> live 3D scene
+```
 
-The Worker validates the path token, then forwards MCP Streamable HTTP POST requests to the existing RAVION connector at `/mcp`, adding the connector's Bearer token on the server side. The browser editor continues to connect to the existing connector's WebSocket `/bridge`; this gateway does not replace that live editor bridge.
+The editor must be open and paired through **Agent > Remote RAVION Connector** before scene tools can execute. The Worker only transports authenticated MCP requests; it does not provide an AI model and does not require an OpenAI API key.
 
-## Required Worker variables and secrets
+## Cloudflare configuration
 
-Configure these in the Cloudflare Worker settings. Never commit their values to GitHub.
+The repository's `wrangler.toml` already sets the non-secret upstream URL:
 
-- Secret `MCP_PATH_TOKEN`: a long random token (at least 32 characters). This is the secret portion of the public MCP URL.
-- Secret `RAVION_UPSTREAM_TOKEN`: the same secret value configured as `RAVION_CONNECTOR_TOKEN` on the existing Render connector.
-- Variable `RAVION_UPSTREAM_URL`: the base URL of the Render connector, for example `https://ravion-studio-connector.onrender.com`. Do not include `/mcp`; the Worker appends it.
+`RAVION_UPSTREAM_URL=https://ravion-studio-connector.onrender.com`
 
-The Worker does not read or expose Render environment variables. You must enter the matching upstream token as a Cloudflare Worker secret.
+Add these two values as **Worker Secrets**, never as plain variables and never in GitHub:
 
-## Deploy using the Cloudflare dashboard
+- `MCP_PATH_TOKEN`: a newly generated random token of at least 32 characters. This becomes the secret segment in the MCP URL.
+- `RAVION_UPSTREAM_TOKEN`: the exact value of `RAVION_CONNECTOR_TOKEN` configured on the Render connector.
 
-1. Create a Worker named `ravion-mcp-gateway`.
-2. Replace its starter code with the contents of `src/index.js` and deploy.
-3. In Worker Settings, add the two secrets and the one plain-text variable listed above.
-4. Confirm `GET /healthz` returns `{"ok":true,"service":"RAVION MCP Gateway"}`.
-5. Add the MCP URL `https://<worker-host>/mcp/<MCP_PATH_TOKEN>` to the MCP client. The token is part of the URL; keep the complete URL private.
+Do not reuse the example token or the token from another Worker. Keep the final MCP URL private because its path segment grants access to the connector.
 
-## Runtime flow
+## Deploy from the Cloudflare dashboard (mobile-friendly)
 
-1. ChatGPT sends an MCP JSON-RPC request to the Worker URL.
-2. The Worker validates the path token without logging it.
-3. The Worker forwards the request to the RAVION connector using its server-side Bearer token.
-4. The connector returns the MCP response. For `tools/call`, it forwards the tool call over the existing WebSocket to the paired RAVION browser editor.
-5. The editor performs the operation in the currently open scene and returns the result.
+1. Open Cloudflare Dashboard and choose **Workers & Pages**.
+2. Create a Worker named `ravion-mcp-gateway`.
+3. Open the repository file `cloudflare-worker/src/index.js` and copy its complete contents into the Worker editor.
+4. Deploy the Worker.
+5. In **Settings > Variables and Secrets**, add the two secrets above. Add the plain-text variable `RAVION_UPSTREAM_URL` only if the deployed Worker was not created from this repository's `wrangler.toml`; its value must be `https://ravion-studio-connector.onrender.com`.
+6. Redeploy after changing variables or secrets if the dashboard requests it.
+7. Open `https://<worker-host>/healthz`. It should return `{"ok":true,"service":"RAVION MCP Gateway"}`.
+8. The MCP endpoint is `https://<worker-host>/mcp/<MCP_PATH_TOKEN>`. Keep the complete URL private.
 
-## Important operational notes
+## Verify the full connection
 
-- Open RAVION Studio in the browser and pair its Agent panel with the existing Render connector. MCP tool calls cannot edit a scene until the editor is connected and has registered its tools.
-- `tools/list` includes the status tool even when the editor is offline; scene tools appear after the editor registers them.
-- This gateway forwards MCP POST requests only. It intentionally does not expose the Render connector's pairing, device-management, health, or WebSocket routes.
-- The path token can appear in browser history, client configuration, and infrastructure request logs. Rotate it if it is shared. A server-side OAuth flow is preferable where the MCP client supports it.
-- Do not put either Worker secret in frontend JavaScript, the RAVION repository, or a public issue.
-- This adapter does not add AI-model access and does not require an OpenAI API key. It only transports authenticated MCP requests to the existing RAVION tools.
+1. Open RAVION Studio in the browser.
+2. In its Agent panel, pair it with the existing Render connector.
+3. Check the connector health endpoint. It should report `editorConnected: true` and a non-zero `registeredTools` count after the editor finishes registering.
+4. Configure the MCP client with the Worker URL above.
+5. Call `tools/list`; it should return `ravion_editor_status` plus the tools registered by the live editor.
+6. Call `ravion_editor_status`; it should report `connected: true`.
+7. Only then try a harmless scene inspection before creating or modifying objects.
+
+## Security and protocol notes
+
+- The Worker checks the path token using a SHA-256 digest comparison and never logs it.
+- It adds the Render connector's Bearer token server-side. The browser/editor never receives that upstream secret.
+- It forwards Streamable HTTP POST requests and the MCP session/protocol headers. The current RAVION connector is stateless and POST-only; it does not provide an SSE GET stream.
+- The Worker does not expose Render's pairing, device-management, health, or WebSocket routes.
+- A path token can appear in client configuration, browser history, and infrastructure logs. Rotate it if it is shared. Use a proper OAuth flow instead where the MCP client supports it.
+- Never put either Worker secret in frontend JavaScript, the RAVION repository, screenshots, or public messages.
+- This gateway cannot make a custom MCP server available in every ChatGPT plan or client. Availability depends on the ChatGPT MCP client and account features; a Worker deployment alone does not add a new tool to this conversation.
