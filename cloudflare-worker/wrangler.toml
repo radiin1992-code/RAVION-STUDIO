@@ -3,3 +3,6 @@ main = "src/index.js"
 compatibility_date = "2026-12-21"
 
 workers_dev = true
+
+[vars]
+RAVION_UPSTREAM_URL = "https://ravion-studio-connector.onrender.com"
