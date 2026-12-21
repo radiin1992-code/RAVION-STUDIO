@@ -69,15 +69,7 @@ async function main() {
   }
   report("MCP", `initialize OK (${initialized.protocolVersion})`);
 
-  const listed = await rpc(2, "tools/list");
-  const tools = Array.isArray(listed?.tools) ? listed.tools : [];
-  const names = new Set(tools.map(tool => tool.name));
-  const required = ["ravion_editor_status", "get_scene_info", "create_mesh", "create_mesh_plan"];
-  const missing = required.filter(name => !names.has(name));
-  if (missing.length) throw new Error("Missing MCP tools: " + missing.join(", "));
-  report("Tools", `${tools.length} discovered; core scene tools present`);
-
-  const statusResult = await rpc(3, "tools/call", {
+  const statusResult = await rpc(2, "tools/call", {
     name: "ravion_editor_status",
     arguments: {}
   });
@@ -85,9 +77,20 @@ async function main() {
   let editorStatus = {};
   try { editorStatus = JSON.parse(statusText || "{}"); } catch {}
   report("Pairing", editorStatus.connected ? "editor connection confirmed" : "editor is not paired yet");
-  report("Ready", editorStatus.connected && tools.length > 1 ? "MCP can control the live scene" : "open RAVION > Agent and connect the remote connector");
+  if (!editorStatus.connected) {
+    report("Ready", "open RAVION > Agent and connect the remote connector");
+    process.exitCode = 2;
+    return;
+  }
 
-  if (!editorStatus.connected) process.exitCode = 2;
+  const listed = await rpc(3, "tools/list");
+  const tools = Array.isArray(listed?.tools) ? listed.tools : [];
+  const names = new Set(tools.map(tool => tool.name));
+  const required = ["ravion_editor_status", "get_scene_info", "create_mesh", "create_mesh_plan"];
+  const missing = required.filter(name => !names.has(name));
+  if (missing.length) throw new Error("Missing MCP tools: " + missing.join(", "));
+  report("Tools", `${tools.length} discovered; core scene tools present`);
+  report("Ready", "MCP can control the live scene");
 }
 
 main().catch(error => {
