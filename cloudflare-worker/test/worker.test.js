@@ -39,6 +39,40 @@ test("rejects an incorrect path token", async () => {
   assert.equal(response.status, 401);
 });
 
+test("rejects non-POST MCP methods", async () => {
+  const response = await worker.fetch(
+    new Request(`https://gateway.example/mcp/${env.MCP_PATH_TOKEN}`, {
+      method: "GET"
+    }),
+    env
+  );
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "POST");
+});
+
+test("reports missing secret configuration without forwarding", async () => {
+  const response = await worker.fetch(
+    new Request(`https://gateway.example/mcp/${env.MCP_PATH_TOKEN}`, {
+      method: "POST",
+      body: "{}"
+    }),
+    { ...env, RAVION_UPSTREAM_TOKEN: undefined }
+  );
+  assert.equal(response.status, 503);
+});
+
+test("rejects a non-HTTPS upstream URL", async () => {
+  const response = await worker.fetch(
+    new Request(`https://gateway.example/mcp/${env.MCP_PATH_TOKEN}`, {
+      method: "POST",
+      body: "{}"
+    }),
+    { ...env, RAVION_UPSTREAM_URL: "http://ravion-studio-connector.onrender.com" }
+  );
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { error: "Invalid upstream configuration" });
+});
+
 test("forwards authenticated MCP POST requests and preserves the response", async () => {
   const originalFetch = globalThis.fetch;
   let capturedUrl;
